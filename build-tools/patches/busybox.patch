@@ -1,0 +1,50 @@
+diff --git a/networking/tc.c b/networking/tc.c
+index 3a79fd2..5c4de97 100644
+--- a/networking/tc.c
++++ b/networking/tc.c
+@@ -49,6 +49,32 @@
+ #include "libiproute/ip_common.h"
+ #include "libiproute/rt_names.h"
+ #include <linux/pkt_sched.h> /* for the TC_H_* macros */
++/* Corrigido por IA (Claude): newer kernel headers dropped CBQ, the camera's
++ * kernel (3.10) still has it, so the definitions are kept here */
++#ifndef TC_CBQ_MAXPRIO
++# define TC_CBQ_MAXPRIO 8
++# define TCF_CBQ_LSS_BOUNDED 1
++# define TCF_CBQ_LSS_ISOLATED 2
++struct tc_cbq_lssopt {
++	unsigned char change, flags, ewma_log, level;
++	__u32 maxidle, minidle, offtime, avpkt;
++};
++struct tc_cbq_wrropt {
++	unsigned char flags, priority, cpriority, __reserved;
++	__u32 allot, weight;
++};
++struct tc_cbq_fopt {
++	__u32 split, defmap, defchange;
++};
++struct tc_cbq_ovl {
++	unsigned char strategy, priority2;
++	__u16 pad;
++	__u32 penalty;
++};
++enum { TCA_CBQ_UNSPEC, TCA_CBQ_LSSOPT, TCA_CBQ_WRROPT, TCA_CBQ_FOPT,
++	TCA_CBQ_OVL_STRATEGY, TCA_CBQ_RATE, TCA_CBQ_RTAB, TCA_CBQ_POLICE, __TCA_CBQ_MAX };
++# define TCA_CBQ_MAX (__TCA_CBQ_MAX - 1)
++#endif
+ 
+ /* This is the deprecated multiqueue interface */
+ #ifndef TCA_PRIO_MAX
+diff --git a/scripts/trylink b/scripts/trylink
+index 2255dee..248e773 100755
+--- a/scripts/trylink
++++ b/scripts/trylink
+@@ -96,7 +96,7 @@ fi
+ START_GROUP="-Wl,--start-group"
+ END_GROUP="-Wl,--end-group"
+ INFO_OPTS() {
+-	echo "-Wl,--warn-common -Wl,-Map,$EXE.map -Wl,--verbose"
++	echo "" # zig linker (Corrigido por IA)
+ }
+ 
+ # gold may not support --sort-common (yet)

@@ -1,0 +1,55 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 23ee2f3..42e7711 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -556,7 +556,7 @@ if(WITH_PCRE2)
+ 		pkg_check_modules(PCRE2 libpcre2-8)
+ 		if(PCRE2_FOUND)
+ 			set(PCRE_LDFLAGS "${PCRE2_LDFLAGS}")
+-			set(PCRE_CFLAGS "${PCRE2_CFLAGS}")
++			string(REPLACE ";" " " PCRE_CFLAGS "${PCRE2_CFLAGS}") # Corrigido por IA
+ 		else()
+ 			## if we have pcre2-config, use it
+ 			xconfig(pcre2-config PCRE_LDFLAGS PCRE_CFLAGS)
+@@ -889,6 +889,7 @@ endif()
+ if(BUILD_STATIC)
+   set(BUILTIN_MODS ${BUILTIN_MODS}
+     mod_accesslog.c
++    mod_openssl.c # static build (Corrigido por IA)
+     mod_ajp13.c
+     mod_auth.c mod_auth_api.c
+     mod_authn_file.c
+diff --git a/src/mod_openssl.c b/src/mod_openssl.c
+index 90d34f2..f48b321 100644
+--- a/src/mod_openssl.c
++++ b/src/mod_openssl.c
+@@ -4454,7 +4454,7 @@ SETDEFAULTS_FUNC(mod_openssl_set_defaults)
+     }
+ 
+   #if OPENSSL_VERSION_NUMBER < 0x40000000L \
+-   && OPENSSL_VERSION_NUMBER != 0x30500000L \
++   && (OPENSSL_VERSION_NUMBER & 0xfff00000L) != 0x30500000L /* any 3.5.x, not only 3.5.0 (Corrigido por IA) */ \
+    && !defined(BORINGSSL_API_VERSION) \
+    && !defined(LIBRESSL_VERSION_NUMBER)
+   if (log_epoch_secs >= 1792728000) /* 23 Oct 2026 */
+diff --git a/src/plugin-static.h b/src/plugin-static.h
+new file mode 100644
+index 0000000..04dd631
+--- /dev/null
++++ b/src/plugin-static.h
+@@ -0,0 +1,15 @@
++/* Corrigido por IA (Claude): the modules used by config/lighttpd.conf.dist */
++PLUGIN_INIT(mod_rewrite)
++PLUGIN_INIT(mod_redirect)
++PLUGIN_INIT(mod_access)
++PLUGIN_INIT(mod_auth)
++PLUGIN_INIT(mod_authn_file)
++PLUGIN_INIT(mod_alias)
++PLUGIN_INIT(mod_setenv)
++PLUGIN_INIT(mod_expire)
++PLUGIN_INIT(mod_accesslog)
++PLUGIN_INIT(mod_cgi)
++PLUGIN_INIT(mod_dirlisting)
++PLUGIN_INIT(mod_indexfile)
++PLUGIN_INIT(mod_staticfile)
++PLUGIN_INIT(mod_openssl)
