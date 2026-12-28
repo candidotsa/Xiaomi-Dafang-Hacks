@@ -1,11 +1,11 @@
 #!/bin/sh
-# GET logs.sh?name=system|startup|reboot|kernel|android|rtsp|processes|mounts
+# GET logs.sh?name=system|startup|reboot|watchdog|wifi|kernel|android|rtsp|processes|mounts
 # Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 
 read_request
 NAME=$(param name)
-is_one_of "$NAME" system startup reboot kernel android rtsp processes mounts || json_fail "Unknown log"
+is_one_of "$NAME" system startup reboot watchdog wifi kernel android rtsp processes mounts || json_fail "Unknown log"
 
 # passwords and tokens appear on some command lines and in logs that echo them
 mask() {
@@ -16,6 +16,7 @@ printf 'Content-type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r
 case "$NAME" in
 	system) tail -n 100 /var/log/* | mask ;;
 	reboot) tail -n 200 "$SD/log/reboot.log" 2>/dev/null | mask ;;
+	watchdog | wifi) tail -n 300 "$SD/log/$NAME.log" 2>/dev/null | mask ;;
 	startup) tail -n 300 "$SD/log/startup.log" | mask ;;
 	kernel) dmesg | tail -n 300 ;;
 	android) /system/bin/logcat -d 2>/dev/null | tail -n 300 ;;

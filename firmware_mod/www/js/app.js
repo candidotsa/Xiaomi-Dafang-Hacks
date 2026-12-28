@@ -581,13 +581,47 @@ const PAGES = {
 	},
 
 	async logs(view) {
-		const output = el('pre', {});
-		const names = ['system', 'startup', 'reboot', 'kernel', 'android', 'rtsp', 'processes', 'mounts'];
+		const output = el('pre', { textContent: 'Choose a log.' });
+		const names = ['system', 'startup', 'reboot', 'watchdog', 'wifi', 'kernel', 'android', 'rtsp', 'processes', 'mounts'];
+		const read = async name => {
+			const response = await fetch('cgi-bin/logs.sh?name=' + name, { cache: 'no-store' });
+			if (!response.ok) throw new Error('Could not read the log ' + name);
+			return await response.text() || '(empty)\n';
+		};
+		// camera-reboot-2026-12-28-2310.txt
+		const save = (name, text) => {
+			const now = new Date(), two = n => String(n).padStart(2, '0');
+			const link = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })),
+				download: `camera-${name}-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}.txt` });
+			document.body.append(link);
+			link.click();
+			link.remove();
+			setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+		};
+		let shown = null;
+		const one = el('button', { type: 'button', textContent: 'Download this log', disabled: true, onclick: () => save(shown, output.textContent) });
+		const all = el('button', { type: 'button', textContent: 'Download all', onclick: async () => {
+			all.disabled = true;
+			let text = '';
+			try {
+				// one at a time: the camera has little memory
+				for (const name of names) {
+					all.textContent = `Reading ${name}…`;
+					text += `===== ${name} =====\n${await read(name)}\n`;
+				}
+				save('logs', text);
+			} catch (error) { toast(error.message); }
+			all.textContent = 'Download all';
+			all.disabled = false;
+		} });
 		card(view, 'Logs', el('div', { className: 'buttons' }, ...names.map(name => el('button', { type: 'button', textContent: name,
 			onclick: async () => {
-				const response = await fetch('cgi-bin/logs.sh?name=' + name, { cache: 'no-store' });
-				output.textContent = await response.text();
-			} }))), output);
+				try { output.textContent = await read(name); } catch (error) { return toast(error.message); }
+				shown = name;
+				one.disabled = false;
+				one.textContent = `Download ${name}`;
+			} }))), output, el('div', { className: 'buttons' }, one, all),
+		el('p', { className: 'note', textContent: 'Passwords are hidden, but network names and addresses are not. Look before you post a log in public.' }));
 	},
 
 	async reboot(view) {
