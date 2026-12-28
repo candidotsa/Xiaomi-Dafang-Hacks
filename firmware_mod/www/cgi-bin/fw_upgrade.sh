@@ -10,7 +10,7 @@ LATEST=/tmp/update.latest
 STATUS=/tmp/update.status
 
 background() {
-	nohup /bin/sh "$SD/autoupdate.sh" "$1" > /dev/null 2>&1 < /dev/null &
+	"$SD/bin/busybox" nohup /bin/sh "$SD/autoupdate.sh" "$1" > /dev/null 2>&1 < /dev/null &
 }
 
 info() {
@@ -48,8 +48,18 @@ case "$(param get)" in
 		info
 		;;
 	progress)
+		NOW=$(cat "$STATUS" 2>/dev/null)
+		# say so when nothing is running any more
+		case "$NOW" in
+			Failed* | Already* | Installed* | '') ;;
+			*)
+				if [ ! -d /tmp/update.lock ] && [ -z "$(find "$STATUS" -mmin -1 2>/dev/null)" ]; then
+					NOW="Failed: the update stopped at \"$NOW\""
+				fi
+				;;
+		esac
 		json_head
-		printf '{"error":"false","status":"%s"}\n' "$(json_escape "$(cat "$STATUS" 2>/dev/null)")"
+		printf '{"error":"false","status":"%s"}\n' "$(json_escape "$NOW")"
 		;;
 	*) json_fail "Unknown request" ;;
 esac

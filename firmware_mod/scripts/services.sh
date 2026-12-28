@@ -33,6 +33,7 @@ service_state() {
 # service_set <name> yes|no
 service_set() {
 	local s
+	[ "$1" = MQTT ] && conf_init mqtt.conf
 	for s in $(service_scripts "$1"); do
 		if [ "$2" = yes ]; then
 			if [ "$1" = NTPD ]; then

@@ -15,6 +15,9 @@ LOCK=/tmp/update.lock
 NEW="$SD/.update"
 CURL="$SD/bin/curl -sSfL --connect-timeout 10 --retry 2"
 export PATH="$SD/bin:/bin:/sbin:/usr/bin:/usr/sbin"
+# the camera's own system has no links for these two
+stat() { "$SD/bin/busybox" stat "$@"; }
+sha1sum() { "$SD/bin/busybox" sha1sum "$@"; }
 
 # the running script is replaced by the update, so work from a copy
 if [ "$1" = install ] && [ "$0" != /tmp/autoupdate.sh ]; then

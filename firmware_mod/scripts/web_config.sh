@@ -98,6 +98,10 @@ save_system() {
 		[ "$n$v" = HTTPDno ] && json_fail "The web server cannot be turned off from here"
 		[ "$(service_state "$n")" = "$v" ] && [ "$n" = HTTPD ] && continue
 		service_set "$n" "$v"
+		if [ "$v" = yes ]; then
+			sleep 1
+			[ "$(service_state "$n")" = yes ] || json_fail "The service did not start. See Logs." "500 Internal Server Error"
+		fi
 	done
 }
 
