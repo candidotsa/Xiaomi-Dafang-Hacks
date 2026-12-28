@@ -582,7 +582,7 @@ const PAGES = {
 
 	async logs(view) {
 		const output = el('pre', {});
-		const names = ['system', 'startup', 'kernel', 'android', 'rtsp', 'processes', 'mounts'];
+		const names = ['system', 'startup', 'reboot', 'kernel', 'android', 'rtsp', 'processes', 'mounts'];
 		card(view, 'Logs', el('div', { className: 'buttons' }, ...names.map(name => el('button', { type: 'button', textContent: name,
 			onclick: async () => {
 				const response = await fetch('cgi-bin/logs.sh?name=' + name, { cache: 'no-store' });
