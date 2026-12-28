@@ -1,0 +1,6 @@
+#!/bin/sh
+# Fixed by AI (Claude): "reboot" in a shell also takes the card out of use first.
+# With an option ("reboot -f") it is the ordinary command.
+case "$1" in -*) exec /system/sdcard/bin/busybox reboot "$@" ;; esac
+echo "Restarting. The camera is back in about two minutes."
+exec /bin/sh /system/sdcard/scripts/reboot.sh reboot

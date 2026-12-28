@@ -20,7 +20,8 @@ B=$DIR/busybox
 
 if [ "$2" != from-memory ]; then
 	mkdir -p $DIR
-	cp $SD/bin/busybox $SD/scripts/reboot.sh $DIR/ || exec /sbin/reboot
+	mkdir $DIR/lock 2>/dev/null || { echo "Already on its way"; exit 0; }
+	cp $SD/bin/busybox $SD/bin/fsck.fat $SD/scripts/reboot.sh $DIR/ || exec /sbin/reboot
 	cd /
 	$B setsid $B sh $DIR/reboot.sh "$1" from-memory > $DIR/log 2>&1 < /dev/null &
 	exit 0
@@ -45,10 +46,39 @@ restart_now() {
 	$B reboot -f
 }
 
-# whatever happens below, restart
-if [ $HOW = halt ]; then ( $B sleep 60; $B halt -f ) &
-else ( $B sleep 75; restart_now ) &
-fi
+# Repairs what cutting the power left wrong. Only a FAT card that nobody uses.
+check_card() {
+	[ -b "$DEV" ] || return
+	: > $DIR/checking
+	$B timeout 300 $DIR/fsck.fat -a $DEV > $DIR/check 2>&1
+	RESULT=$?
+	case $RESULT in
+		0) RESULT="no errors" ;;
+		1) RESULT="errors found and repaired" ;;
+		*) RESULT="could not be checked or repaired ($RESULT)" ;;
+	esac
+	echo "Card: $RESULT"
+	if $B mount -t vfat $DEV $SD; then
+		{ echo "card check: $RESULT"; $B tail -n 5 $DIR/check; } >> $SD/log/reboot.log
+		# pieces of files that it recovered: the oldest thing to delete when the card is full
+		for f in $SD/FSCK*.REC; do
+			[ -f "$f" ] || continue
+			$B mkdir -p $SD/DCIM/Recovered
+			$B mv -f "$f" "$SD/DCIM/Recovered/$($B date +%Y%m%d%H%M%S)-${f##*/}"
+		done
+		$B sync
+		$B umount $SD || $B mount -o remount,ro $SD
+	fi
+	$B rm -f $DIR/checking
+}
+
+# whatever happens below, restart. The check of the card may take up to 5 minutes
+(
+	$B sleep 75
+	n=0
+	while [ -f $DIR/checking ] && [ $n -lt 35 ]; do $B sleep 10; n=$((n + 1)); done
+	if [ $HOW = halt ]; then $B halt -f; else restart_now; fi
+) &
 
 $B sleep 2 # time for the web page to get its answer
 $SD/controlscripts/watchdog stop
@@ -74,7 +104,10 @@ $B killall5 -TERM
 $B sleep 2
 $B killall5 -KILL
 $B sleep 1
-if $B umount $SD; then echo "The card is out of use"
+DEV=$($B awk -v d=$SD '$2 == d && $3 == "vfat" { print $1 }' /proc/mounts)
+if $B umount $SD; then
+	echo "The card is out of use"
+	check_card
 elif $B mount -o remount,ro $SD; then echo "The card is read only"
 else $B umount -l $SD
 fi

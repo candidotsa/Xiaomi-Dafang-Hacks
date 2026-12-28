@@ -284,6 +284,12 @@ case $1 in
   ap|station)
     "$1_start"
     ;;
+  restart)
+    # Fixed by AI (Claude): for scripts/netwatch.sh
+    station_stop
+    sleep 3
+    station_start
+    ;;
   wpa_action)
     "$1_$2"
     ;;

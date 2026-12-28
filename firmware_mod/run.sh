@@ -59,6 +59,11 @@ echo "Bind mounted /system/sdcard/etc to /etc" >> $LOGPATH
 if [ ! -f ~/.busybox_aliases ]; then
   /system/sdcard/bin/busybox --list | sed "s/^\(.*\)$/alias \1='busybox \1'/" > ~/.busybox_aliases
 fi
+# Fixed by AI (Claude): these are scripts in bin/, that look after the card first
+if grep -q '^alias reboot=' ~/.busybox_aliases; then
+  grep -vE '^alias (reboot|halt|poweroff)=' ~/.busybox_aliases > /tmp/aliases && cat /tmp/aliases > ~/.busybox_aliases
+  rm -f /tmp/aliases
+fi
 
 # Fixed by AI (Claude): without this file the size was empty and the swap never started
 if [ ! -f "$CONFIGPATH/swap.conf" ]; then

@@ -135,6 +135,8 @@ install() {
 	while read -r sha path; do
 		mkdir -p "$SD/$(dirname "$path")"
 		mv -f "$NEW/$path" "$SD/$path" || fail "could not write $path; run the update again"
+		# FAT cards make every file executable, others do not
+		chmod 755 "$SD/$path" 2>/dev/null
 	done < /tmp/update.list
 	sync
 	say "Restarting the services"

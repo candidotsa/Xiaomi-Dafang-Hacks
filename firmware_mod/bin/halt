@@ -1,0 +1,6 @@
+#!/bin/sh
+# Fixed by AI (Claude): "halt" in a shell also takes the card out of use first.
+# With an option ("halt -f") it is the ordinary command.
+case "$1" in -*) exec /system/sdcard/bin/busybox halt "$@" ;; esac
+echo "Shutting down. Unplug the camera and plug it in to start it again."
+exec /bin/sh /system/sdcard/scripts/reboot.sh halt

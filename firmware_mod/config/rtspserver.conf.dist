@@ -33,7 +33,7 @@ FILE_NAME="REC_$(date +%H-%M-%S.h264)"
 # RTSPOPTS="-W960 -H540"
 # To enable authentication:
 # RTSPOPTS="-U user:password"
-RTSPOPTS=""
+RTSPOPTS="-W1280 -H720"
 
 # Enable multicast stream
 # Example:
@@ -41,10 +41,10 @@ RTSPOPTS=""
 MULTICASTDEST=""
 
 # Video
-BITRATE=5000
+BITRATE=2000
 # Framerate
 FRAMERATE_DEN=1
-FRAMERATE_NUM=25
+FRAMERATE_NUM=15
 # Video format: (0 = FixedQp, 1 = CBR, 2 = VBR, 3 = SMART, default = 2)
 VIDEOFORMAT=2
 

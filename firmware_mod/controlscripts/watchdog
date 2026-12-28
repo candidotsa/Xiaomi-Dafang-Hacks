@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fixed by AI (Claude): starts again the services that stopped by
 # themselves. A service that was stopped on purpose has no PID file and is left
-# alone.
+# alone. Also looks after the network (every minute) and the card (every 10).
 PIDFILE="/run/watchdog.pid"
 SD=/system/sdcard
 WATCHED="rtsp lighttpd dropbear mqtt-control mqtt-status auto-night-detection ntpd"
@@ -31,7 +31,16 @@ start()
 	echo "The watchdog is already running"
   else
 	echo "Starting watchdog"
-	( while true; do sleep 60; check; done ) > /dev/null 2>&1 < /dev/null &
+	(
+	  minutes=0
+	  while true; do
+		sleep 60
+		check
+		/bin/sh $SD/scripts/netwatch.sh
+		minutes=$((minutes + 1))
+		if [ $((minutes % 10)) -eq 2 ]; then /bin/sh $SD/scripts/housekeeping.sh; fi
+	  done
+	) > /dev/null 2>&1 < /dev/null &
 	echo "$!" > "$PIDFILE"
   fi
 }
