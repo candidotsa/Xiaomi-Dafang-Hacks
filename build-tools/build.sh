@@ -127,8 +127,11 @@ cd "$SRC/busybox"
 make -j"$J" O="$B/busybox" CC="$CC" AR="$AR" HOSTCC=gcc STRIP=/bin/true SKIP_STRIP=y CONFIG_EXTRA_CFLAGS="-mno-madd4" > "$B/busybox/make.log" 2>&1
 cp "$B/busybox/busybox" "$P/bin/"
 
+step "rtsptalk (two-way audio)"
+$CC $SMALL -Wl,--gc-sections -static -s -o "$P/bin/rtsptalk" "$HERE/src/rtsptalk.c"
+
 step "copy into firmware_mod/bin"
 D=$REPO/firmware_mod/bin
-cp "$P/bin/busybox" "$P/bin/dropbearmulti" "$P/bin/jq" "$P/bin/openssl" "$D/"
+cp "$P/bin/busybox" "$P/bin/dropbearmulti" "$P/bin/jq" "$P/bin/openssl" "$P/bin/rtsptalk" "$D/"
 for n in curl lighttpd mosquitto_pub mosquitto_sub; do cp "$P/bin/$n" "$D/$n.bin"; done
 step done

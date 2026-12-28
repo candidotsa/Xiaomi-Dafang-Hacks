@@ -88,7 +88,9 @@ const FORMS = {
 		['SWVOLUME', 'Software volume (-1 to 1000)', 'number'],
 		['FILTER', 'Noise filter (0 to 6)', 'number'],
 		['HIGHPASSFILTER', 'High pass filter', [['ON', 'On'], ['OFF', 'Off'], ['true', 'On (true)'], ['false', 'Off (false)']]],
-		['AECFILTER', 'Echo cancellation', [['ON', 'On'], ['OFF', 'Off'], ['true', 'On (true)'], ['false', 'Off (false)']]]
+		['AECFILTER', 'Echo cancellation', [['ON', 'On'], ['OFF', 'Off'], ['true', 'On (true)'], ['false', 'Off (false)']]],
+		['TALK', 'Talk from Home Assistant (port 8555)', [['ON', 'On'], ['OFF', 'Off']]],
+		['TALKVOLUME', 'Talk volume (0 to 100)', 'number']
 	],
 	motion: [
 		['motion_detection', 'Motion detection', onOff],
@@ -327,7 +329,7 @@ const PAGES = {
 		const rows = [['Name', 'hostname'], ['Model', 'model_suffix'], ['Version', 'fw_version'], ['IP address', 'local_ip'],
 			['MAC address', 'mac_addr'], ['Wi-Fi network', 'wlan_essid'], ['Wi-Fi quality (0 to 70)', 'wlan_strength'],
 			['Free space on the card', 'free_sd'], ['Uptime (s)', 'uptime'], ['Load', 'load_avg'],
-			['Free memory (kB)', 'free_memory'], ['Time', 'local_time']];
+			['Free memory (kB)', 'free_memory'], ['Swap, used of total (kB)', 'swap'], ['Time', 'local_time']];
 		card(view, 'Status', ...rows.map(([label, key]) =>
 			el('div', { className: 'row' }, el('span', { textContent: label }), el('span', { textContent: s[key] || '-' }))));
 	},

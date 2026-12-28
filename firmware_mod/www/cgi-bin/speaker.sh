@@ -12,7 +12,9 @@ is_int_range "$VOL" 0 100 || json_fail "Invalid volume"
 is_uint "$CONTENT_LENGTH" && [ "$CONTENT_LENGTH" -gt 0 ] || json_fail "No sound received"
 [ "$CONTENT_LENGTH" -le 480000 ] || json_fail "At most 30 seconds" "413 Payload Too Large"
 
-mkdir /tmp/speaker.lock 2>/dev/null || json_fail "The speaker is busy" "409 Conflict"
+# shared with rtsptalk; let go of by itself when the program that has it ends
+exec 9> /tmp/speaker.lock
+flock -n 9 || json_fail "The speaker is busy" "409 Conflict"
 SOUND=/tmp/speaker.pcm
 {
 	head -c "$CONTENT_LENGTH"
@@ -22,6 +24,5 @@ SOUND=/tmp/speaker.pcm
 (
 	timeout 60 audioplay "$SOUND" "$VOL"
 	rm -f "$SOUND"
-	rmdir /tmp/speaker.lock
 ) > /dev/null 2>&1 < /dev/null &
 json_ok

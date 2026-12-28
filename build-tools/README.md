@@ -13,6 +13,7 @@ compiler and its musl C library.
 | curl | 8.24.0 | 7.59.0 (dev) |
 | mosquitto_pub / _sub | 2.0.23 | 1.4.14 |
 | jq | 1.8.2 | older |
+| rtsptalk (two-way audio) | `src/rtsptalk.c` | new |
 
 Patches:
 

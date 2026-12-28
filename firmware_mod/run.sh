@@ -60,6 +60,10 @@ if [ ! -f ~/.busybox_aliases ]; then
   /system/sdcard/bin/busybox --list | sed "s/^\(.*\)$/alias \1='busybox \1'/" > ~/.busybox_aliases
 fi
 
+# Fixed by AI (Claude): without this file the size was empty and the swap never started
+if [ ! -f "$CONFIGPATH/swap.conf" ]; then
+  cp $CONFIGPATH/swap.conf.dist $CONFIGPATH/swap.conf
+fi
 if [ -f "$CONFIGPATH/swap.conf" ]; then
   . $CONFIGPATH/swap.conf
 fi
@@ -82,7 +86,7 @@ if [ ! "$SWAP_ZRAM" = false ]; then
     echo 100 > /proc/sys/vm/swappiness
     echo $SWAP_ZRAM_SIZE > /sys/block/zram0/disksize
     mkswap /dev/zram0
-    swapon -p 20 /dev/zram0
+    swapon -p 20 /dev/zram0 && echo "Compressed memory swap on" >> $LOGPATH || echo "Could not start the compressed memory swap" >> $LOGPATH
 fi
 
 ## Create cron periodic dirs and start crond:

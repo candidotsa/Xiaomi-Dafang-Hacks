@@ -95,6 +95,27 @@ start()
 	echo "/system/sdcard/bin/v4l2rtspserver-master -f$CODEC $RTSPOPTS  $AUDIOPARAM $VIDEOFORMAT $CREDENTIAL $PORT $MULTICASTDEST" >> "$LOGPATH"
 	/system/sdcard/bin/v4l2rtspserver-master -f$CODEC $RTSPOPTS  $AUDIOPARAM $VIDEOFORMAT $CREDENTIAL $PORT $MULTICASTDEST 2>> "$LOGPATH" >> "$LOGPATH" &
 	echo "$!" > "$PIDFILE"
+	start_talk
+  fi
+}
+
+# Fixed by AI (Claude): two-way audio, in front of the RTSP server
+start_talk()
+{
+  [ "$TALK" = ON ] || return
+  # left over from a video server that stopped by itself
+  [ -f /run/rtsptalk.pid ] && { stop_talk; sleep 1; }
+  videoport="${PORT##* }"
+  PATH="/system/sdcard/bin:$PATH" /system/sdcard/bin/rtsptalk "${TALKPORT:-8555}" "${videoport:-8554}" "${TALKVOLUME:-60}" < /dev/null > /dev/null 2>&1 &
+  echo "$!" > /run/rtsptalk.pid
+}
+
+stop_talk()
+{
+  talkpid="$(cat /run/rtsptalk.pid 2>/dev/null)"
+  if [ "$talkpid" ]; then
+	kill "$talkpid" 2>/dev/null
+	rm -f /run/rtsptalk.pid
   fi
 }
 
@@ -109,6 +130,7 @@ stop()
   pid="$(cat "$PIDFILE" 2>/dev/null)"
   if [ "$pid" ]; then
 	stop_dependents
+	stop_talk
 	kill "$pid"
 	rm "$PIDFILE" 1> /dev/null 2>&1
   fi

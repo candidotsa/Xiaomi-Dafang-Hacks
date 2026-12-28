@@ -60,3 +60,9 @@ SWVOLUME=-1
 FILTER=4
 HIGHPASSFILTER=ON
 AECFILTER=ON
+
+# Talking to the camera over RTSP (ONVIF Profile T), for Home Assistant. ON opens
+# a second port, with the same video and login plus a track for your voice.
+TALK=OFF
+TALKPORT=8555
+TALKVOLUME=60

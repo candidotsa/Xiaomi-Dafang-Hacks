@@ -137,8 +137,11 @@ save_mqtt() {
 config_video() {
 	conf_init rtspserver.conf
 	local f="$CONF/rtspserver.conf"
+	# not in configurations from before 2.2.0
+	grep -q "^TALK=" "$f" || conf_set "$f" TALK OFF
+	grep -q "^TALKVOLUME=" "$f" || conf_set "$f" TALKVOLUME 60
 	fields "$f" CODEC RTSPOPTS BITRATE VIDEOFORMAT FRAMERATE_NUM PORT USERNAME FLIP \
-		AUDIOFORMAT AUDIOINBR AUDIOOUTBR HWVOLUME SWVOLUME FILTER HIGHPASSFILTER AECFILTER
+		AUDIOFORMAT AUDIOINBR AUDIOOUTBR HWVOLUME SWVOLUME FILTER HIGHPASSFILTER AECFILTER TALK TALKVOLUME
 	secret_field "$f" USERPASSWORD
 }
 
@@ -171,6 +174,8 @@ save_video() {
 	set_uint "$f" FILTER 0 6
 	set_choice "$f" HIGHPASSFILTER ON OFF true false
 	set_choice "$f" AECFILTER ON OFF true false
+	set_choice "$f" TALK ON OFF
+	set_uint "$f" TALKVOLUME 0 100
 	restart_rtsp_if_running
 }
 
