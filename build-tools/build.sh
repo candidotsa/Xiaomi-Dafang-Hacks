@@ -108,9 +108,12 @@ make -j"$J" mosquitto_pub mosquitto_sub > make.log 2>&1
 cp client/mosquitto_pub client/mosquitto_sub "$P/bin/"
 
 step "lighttpd (web server)"
+# Corrigido por IA (Claude): the camera has Linux 3.10; without the next two options
+# files larger than a few kB cannot be sent over HTTPS (preadv2 needs Linux 4.6)
 mkdir "$B/lighttpd" && cd "$B/lighttpd"
 PKG_CONFIG_LIBDIR="$P/lib/pkgconfig" PATH="$P/bin:$PATH" cmake "$SRC/lighttpd" -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=mipsel \
   -DCMAKE_C_COMPILER=$CC -DCMAKE_AR=$AR -DCMAKE_RANLIB=$RANLIB -DCMAKE_FIND_ROOT_PATH="$P" -DCMAKE_PREFIX_PATH="$P" \
+  -DHAVE_PREADV2=0 -DHAVE_COPY_FILE_RANGE=0 \
   -DCMAKE_BUILD_TYPE=MinSizeRel -DBUILD_STATIC=ON -DWITH_OPENSSL=ON -DWITH_PCRE2=ON -DWITH_ZLIB=OFF \
   -DCMAKE_C_FLAGS="-ffunction-sections -fdata-sections -I$P/include" -DCMAKE_EXE_LINKER_FLAGS="-static -s -Wl,--gc-sections -L$P/lib" \
   -DOPENSSL_ROOT_DIR="$P" -DOPENSSL_INCLUDE_DIR="$P/include" -DOPENSSL_SSL_LIBRARY="$P/lib/libssl.a" -DOPENSSL_CRYPTO_LIBRARY="$P/lib/libcrypto.a" > configure.log 2>&1

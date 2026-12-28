@@ -26,7 +26,8 @@ send_snapshot() {
 
 		if [ "$publish_mqtt_snapshot" = true ] ; then
 			debug_msg "Send MQTT snapshot"
-			/system/sdcard/bin/jpegtran -scale 1/2 "$snapshot_tempfile" > "$snapshot_tempfile-s"
+			# Corrigido por IA (Claude): not jpegtran -scale, nothing can open its files
+			cp "$snapshot_tempfile" "$snapshot_tempfile-s"
 			/system/sdcard/bin/jpegoptim -m 70 "$snapshot_tempfile-s"
 			/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "$TOPIC"/motion/snapshot/image $MOSQUITTOOPTS $MOSQUITTOPUBOPTS -f "$snapshot_tempfile-s"
 			/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "$TOPIC"/motion_detection_image $MOSQUITTOOPTS $MOSQUITTOPUBOPTS -f "$snapshot_tempfile-s"
@@ -217,7 +218,7 @@ if [ "$save_video" = true ] ; then
 	chmod "$save_files_attr" "$video_tempfile"
 	cp "$video_tempfile" "$save_video_dir/$groupname/$filename.mp4"
 	# Corrigido por IA (Claude): thumbnail for the list of events
-	/system/sdcard/bin/jpegtran -scale 1/4 "$snapshot_tempfile" > "$save_video_dir/$groupname/$filename.jpg"
+	/system/sdcard/bin/jpegoptim -m 40 --stdin --stdout --quiet < "$snapshot_tempfile" > "$save_video_dir/$groupname/$filename.jpg"
 	) &
 fi
 

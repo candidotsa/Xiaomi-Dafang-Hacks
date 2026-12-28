@@ -243,6 +243,81 @@ async function settingsForm(view, name, title, note) {
 	card(view, title, note ? el('p', { className: 'note', textContent: note }) : null, form);
 }
 
+/* ---------------- picture and sound ---------------- */
+
+async function savePicture() {
+	const response = await fetch('cgi-bin/snapshot.sh?t=' + Date.now(), { cache: 'no-store' }).catch(() => null);
+	const blob = response && response.ok ? await response.blob() : null;
+	if (!blob || !blob.size) return toast('No picture from the camera');
+	const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace(/[T:]/g, '-');
+	const link = el('a', { href: URL.createObjectURL(blob), download: 'dafang-' + now + '.jpg' });
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+/* The speaker program of the camera only plays 16 bit mono sound at 8000 Hz. */
+async function toCameraSound(blob) {
+	const context = new AudioContext();
+	const sound = await context.decodeAudioData(await blob.arrayBuffer());
+	context.close();
+	const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(sound.duration * 8000)), 8000);
+	const source = offline.createBufferSource();
+	source.buffer = sound;
+	source.connect(offline.destination);
+	source.start();
+	const samples = (await offline.startRendering()).getChannelData(0);
+	const pcm = new DataView(new ArrayBuffer(samples.length * 2));
+	samples.forEach((s, i) => pcm.setInt16(i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
+	return pcm.buffer;
+}
+
+function talkControls() {
+	/* browsers only give the microphone to pages opened with https */
+	if (!window.isSecureContext || !navigator.mediaDevices) {
+		return [el('a', { href: 'https://' + location.hostname + '/#live', textContent: 'Open with https to talk through the camera' })];
+	}
+	const volume = el('select', { title: 'Speaker volume' }, ...[['40', 'Low'], ['60', 'Normal'], ['80', 'Loud'], ['100', 'Maximum']]
+		.map(([value, text]) => el('option', { value, textContent: 'Volume: ' + text })));
+	volume.value = '60';
+	volume.className = 'short';
+	const button = el('button', { type: 'button', textContent: 'Talk' });
+	let recorder = null;
+	const send = async blob => {
+		button.textContent = 'Sending…';
+		button.disabled = true;
+		const body = await toCameraSound(blob).catch(() => null);
+		if (!body) toast('The browser could not convert the sound');
+		else {
+			await run(fetch('cgi-bin/speaker.sh?vol=' + volume.value, { method: 'POST', body,
+				headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/octet-stream' } }).then(async r => {
+				const json = await r.json().catch(() => ({}));
+				if (!r.ok || json.error === 'true') throw new Error(json.description || 'Request failed (' + r.status + ')');
+			}), 'Playing on the camera');
+		}
+		button.textContent = 'Talk';
+		button.disabled = false;
+	};
+	button.onclick = async () => {
+		if (recorder) return recorder.stop();
+		const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+		if (!stream) return toast('The browser did not allow the microphone');
+		const parts = [];
+		recorder = new MediaRecorder(stream);
+		const limit = setTimeout(() => recorder && recorder.stop(), 25000);
+		recorder.ondataavailable = event => parts.push(event.data);
+		recorder.onstop = () => {
+			clearTimeout(limit);
+			stream.getTracks().forEach(track => track.stop());
+			const type = recorder.mimeType;
+			recorder = null;
+			send(new Blob(parts, { type }));
+		};
+		recorder.start();
+		button.textContent = 'Stop and send';
+	};
+	return [button, volume];
+}
+
 /* ---------------- pages ---------------- */
 
 const PAGES = {
@@ -258,13 +333,17 @@ const PAGES = {
 	},
 
 	async live(view) {
+		/* Corrigido por IA (Claude): pictures one after the other; the full video is in the RTSP stream */
 		const image = el('img', { className: 'live', alt: 'Camera picture' });
+		const trouble = el('p', { className: 'note', hidden: true,
+			textContent: 'No picture from the camera. Check that "rtsp" is running in Services.' });
 		const next = () => {
-			if (image.isConnected) image.src = 'cgi-bin/snapshot.sh?res=low&t=' + Date.now();
+			if (image.isConnected) image.src = 'cgi-bin/snapshot.sh?t=' + Date.now();
 		};
-		image.onload = () => setTimeout(next, 700);
-		image.onerror = () => setTimeout(next, 5000);
-		card(view, null, image);
+		image.onload = () => { trouble.hidden = true; setTimeout(next, 400); };
+		image.onerror = () => { trouble.hidden = false; setTimeout(next, 5000); };
+		const save = el('button', { type: 'button', textContent: 'Save picture', onclick: savePicture });
+		card(view, null, image, trouble, el('div', { className: 'buttons' }, save, ...talkControls()));
 		next();
 
 		const move = dir => el('button', { type: 'button', textContent: { up: '▲', down: '▼', left: '◀', right: '▶' }[dir],
@@ -356,6 +435,38 @@ const PAGES = {
 		};
 		passwordForm('web', 'Web password (user root)');
 		passwordForm('ssh', 'SSH password (user root)');
+
+		const info = await run(api('fw_upgrade.sh?get=info'));
+		const versions = el('p', { className: 'note' });
+		const install = el('button', { type: 'button', className: 'primary', textContent: 'Install the update', hidden: true });
+		const show = i => {
+			const available = i.latest_fw !== i.fw_version;
+			versions.textContent = 'Installed: ' + i.fw_version + (available ? '. Available: ' + i.latest_fw : '');
+			install.hidden = !available;
+		};
+		if (info) show(info);
+		const check = el('button', { type: 'button', textContent: 'Check for updates', onclick: async () => {
+			check.disabled = true;
+			const found = await run(api('fw_upgrade.sh', { action: 'check' }));
+			check.disabled = false;
+			if (!found) return;
+			show(found);
+			if (found.latest_fw === found.fw_version) toast('Already the newest version');
+		} });
+		install.onclick = async () => {
+			if (!window.confirm('Install the update? It takes a few minutes and the camera restarts by itself. Your settings are kept.')) return;
+			if (!await run(api('fw_upgrade.sh', { action: 'install' }))) return;
+			install.disabled = check.disabled = true;
+			const watch = async () => {
+				if (!versions.isConnected) return;
+				const p = await api('fw_upgrade.sh?get=progress').catch(() => null);
+				versions.textContent = p ? p.status : 'The camera is restarting. Reload this page in two minutes.';
+				if (p && /^(Failed|Already)/.test(p.status)) install.disabled = check.disabled = false;
+				else setTimeout(watch, 3000);
+			};
+			watch();
+		};
+		card(view, 'Update', versions, el('div', { className: 'buttons' }, check, install));
 
 		const output = el('pre', {});
 		const names = ['system', 'startup', 'kernel', 'android', 'rtsp', 'processes', 'mounts'];

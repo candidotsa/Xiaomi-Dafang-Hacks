@@ -41,7 +41,7 @@ start()
 	# Corrigido por IA (Claude): a configuration from the old web pages does not
 	# work with the new ones, so it is saved as lighttpd.conf.old and replaced.
 	CONF=/system/sdcard/config/lighttpd.conf
-	if [ -f "$CONF" ] && ! grep -q '^# yihack-web v1' "$CONF"; then
+	if [ -f "$CONF" ] && ! grep -q '^# yihack-web v2' "$CONF"; then
 	  mv "$CONF" "$CONF.old"
 	fi
 	if [ ! -f "$CONF" ]; then

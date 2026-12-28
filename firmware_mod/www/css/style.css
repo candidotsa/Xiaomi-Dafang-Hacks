@@ -34,3 +34,4 @@ pre { overflow: auto; max-height: 420px; font-size: 12px; white-space: pre-wrap;
 /* Corrigido por IA (Claude): password field with its Show button */
 .secret { display: flex; gap: 6px; width: 280px; max-width: 100%; }
 .secret input { flex: 1; min-width: 0; width: auto; }
+select.short { width: auto; }

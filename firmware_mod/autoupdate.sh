@@ -1,422 +1,148 @@
 #!/bin/sh
-##########################################################################
-# Github autodownload script
-# See usage for help
-# Edit the global variables to change the repo and initial folder
-# Depends on curl, jq (json parser), openssl (SHA calculation)
+# Corrigido por IA (Claude): rewritten. Updates the card from GitHub.
+#
+#   autoupdate.sh check      writes the newest version to /tmp/update.latest
+#   autoupdate.sh install    downloads what changed, then restarts the camera
+#
+# The connection is encrypted and checked, and every file is compared with the
+# checksum that GitHub has for it. Nothing on the card changes before all the
+# files have arrived. Your settings and passwords are never replaced.
 
-# owner name and repo name
-# Corrigido por IA (Claude): updates come from this fork, and the certificate of
-# the server is checked (no more "curl -k")
-REPO="candidotsa/Xiaomi-Dafang-Hacks"
-# Branch to use
-BRANCH="master"
-# Initial remote folder
-REMOTEFOLDER="firmware_mod"
-# Default destination foler
-DESTFOLDER="/system/sdcard/"
-DESTOVERRIDE="/tmp/Update"
-# The list of exclude, can have multple filter with "*.conf|*.sh"
-EXCLUDEFILTER="*.conf|*.user|passwd|shadow"
-GITHUBURL="https://api.github.com/repos"
-GITHUBURLRAW="https://raw.githubusercontent.com"
-CURL="/system/sdcard/bin/curl -L"
-JQ="/system/sdcard/bin/jq"
-SHA="/system/sdcard/bin/openssl dgst -sha256"
-BASENAME="/system/sdcard/bin/busybox basename"
-FIND="/system/sdcard/bin/busybox find"
-VERSION_FILE='/system/sdcard/VERSION'
-COMMITS_FILE='/tmp/.lastcommit'
+SD="${SD:-/system/sdcard}"
+LATEST=/tmp/update.latest
+STATUS=/tmp/update.status
+LOCK=/tmp/update.lock
+NEW="$SD/.update"
+CURL="$SD/bin/curl -sSfL --connect-timeout 10 --retry 2"
+export PATH="$SD/bin:/bin:/sbin:/usr/bin:/usr/sbin"
 
-
-
-TMPFILE=/tmp/update.tmp
-BACKUPEXT=.backup
-_PRINTONLY=0
-_V=0
-_FORCE=0
-_FORCEREBOOT=0
-_BACKUP=0
-
-_PROGRESS=0
-_NBFILES=0
-_NBTOTALFILES=0
-##########################################################################
-
-usage()
-{
-    echo "Usage: $1 [OPTIONS]"
-    echo "$1 will update a local folder with the ${REPO} github repo (first copy all the files in ${DESTOVERRIDE}, stop services and reboot"
-    echo "Usage this script to update the ${REPO} github repo from ${BRANCH} (default) branch"
-    echo "Options:"
-    echo "-b (--backup) backup erased file (add extension ${BACKUPEXT} to the local file before ovewrite it) "
-    echo "-x (--repo) to set the repo"
-    echo "-r (--branch) to set the branch"
-    echo "-f (--force) force update"
-    echo "-d (--dest) set the destination folder (default is ${DESTFOLDER})"
-    echo "-p (--print) print action only, do nothing"
-    echo "-s (--steps) add progress in file /tmp/progress"
-
-    echo "-v (--verbose) for verbose"
-    echo "-u (--user) githup login/password (not mandatory, but sometime anonymous account get banned)"
-    echo "-t (--token) github API token"
-    echo "-h (--help) for this help"
-    echo
-    echo "Note that ${EXCLUDEFILTER} will be excluded"
-    echo "Examples:"
-    echo "Update all files if needed >$1 -d /system/sdcard (-f to force update)"
-}
-
-##########################################################################
-# Function to get user input for yes/no/all
-# print the result (yes,no,all)
-ask_yes_or_no() {
-    read R
-    case $(echo ${R} | tr '[A-Z]' '[a-z]') in
-        y|yes) echo "yes" ;;
-        a|all) echo "all" ;;
-        *)     echo "no" ;;
-  esac
-}
-
-##########################################################################
-# Log string if verbose is set
-log ()
-{
-    if [ ${_V} -eq 1 ]; then
-        echo "$@"
-    fi
-}
-
-##########################################################################
-# Log string on std error
-logerror ()
-{
-    echo "$@" 1>&2
-}
-
-##########################################################################
-# Log string on std error
-progress()
-{
-        if [ ${_PROGRESS} -eq 1 ]; then
-           _NBFILES=$((${_NBFILES} + 1))
-           echo -n $((${_NBFILES} *100 / ${_NBTOTALFILES} )) > /tmp/progress
-#      echo "file = ${_NBFILES}, total=${_NBTOTALFILES} = $((${_NBFILES} *100 / ${_NBTOTALFILES} ))"
-        fi
-}
-
-##########################################################################
-# If "printonly" action is selected print the action to do (but don't do it
-# If not execute it
-action()
-{
-    if [ ${_PRINTONLY} -eq 1 ]; then
-        echo "Action: $@"
-    else
-        eval "$@"
-    fi
-    return $?
-}
-##########################################################################
-# Check if $1 macth with the excluded filter
-ismatch()
-{
-    in=$(${BASENAME} ${1})
-    for filter in $(echo ${EXCLUDEFILTER} | sed "s/|/ /g")
-    do
-        if [ "${in#$filter}" == "" ]; then
-            echo match
-            return 0
-        fi
-    done
-
-    echo notmatch
-}
-
-##########################################################################
-# Print the files from repo of the folder $1
-# Recursive call (for folder)
-getfiles()
-{
-    if echo "${1}" | grep -q "API rate limit exceeded"; then
-        logerror "Github limit exceeded, try with an account (-u option)"
-        exit 1
-    else
-        for row in $(echo "${1}" | ${JQ} '.[]| select(.type=="file") | .download_url' ); do
-            filetoget=$(echo "${row}" | tr -d '"')
-            echo ${filetoget}
-        done
-
-        for row in $(echo "${1}" | ${JQ} '.[]| select(.type == "dir") | .path' ); do
-            flder=$(echo "${row}" | tr -d '"')
-            next=$(curl -s https://api.github.com/repos/${REPO}/contents/${flder}?ref=${BRANCH})
-            getfiles "${next}"
-        done
-    fi
-}
-##########################################################################
-# Let some time before rebooting
-countdownreboot()
-{
-    i=10
-    while [ ${i} -gt 0 ];
-    do
-        echo "$i seconds remaining before reboot (Press control-c to abort)";
-            i=$((${i} - 1))
-        sleep 1;
-    done
-    action reboot
-}
-##########################################################################
-# Generate VERSION file
-generateVersionFile ()
-{
-    echo "{\"date\":\"${REMOTECOMMITDATE}\",\"repo\":\"${REPO}\",\"branch\":\"${BRANCH}\",\"commit\":\"${REMOTECOMMITID}\"}" > $VERSION_FILE
-}
-##########################################################################
-# Curl with optional authentication
-curl ()
-{
-    if [ -n "$_TOKEN" ]; then
-      $CURL -H "Authorization: token $_TOKEN" "$@"
-    elif [ -n "$_USER" ]; then
-      $CURL -u "$_USER" "$@"
-    else
-      $CURL "$@"
-    fi
-}
-##########################################################################
-# Script real start
-
-while [ $# -gt 0 ]
-do
-    arg="$1"
-    case ${arg} in
-        "")
-            ;;
-        -v | --verbose)
-            _V=1
-            shift
-            ;;
-        -f | --force)
-            _FORCE=1
-            _FORCEREBOOT=1
-            shift
-            ;;
-        -d | --dest)
-            DESTFOLDER="$2/"
-            shift
-            shift
-            ;;
-        -b | --backup)
-            _BACKUP=1;
-            shift
-            ;;
-        -p | --print)
-            _PRINTONLY=1
-            shift
-            ;;
-        -u | --user)
-            _USER="$2"
-            shift
-            shift
-            ;;
-        -t | --token)
-            _TOKEN="$2"
-            shift
-            shift
-            ;;
-        -s | --steps)
-            _PROGRESS=1;
-           shift
-           ;;
-        -x | --repo)
-            REPO=$2;
-            shift
-            shift
-            ;;
-        -r | --branch)
-	    BRANCH=$2
-	    shift
-            shift
-           ;;
-        *|-h |\? | --help)
-            usage $0
-            exit 1
-            ;;
-    esac
-done
-
-log "Starting AutoUpdate on branch ${BRANCH}"
-
-######################################################""
-# Get date and last commit ID from Github
-curl -s ${GITHUBURL}/${REPO}/commits/${BRANCH} --output $COMMITS_FILE
-REMOTECOMMITDATE=$(${JQ} -r '.commit .author .date' ${COMMITS_FILE})
-REMOTECOMMITID=$(${JQ} -r '.sha[0:7]' ${COMMITS_FILE} )
-
-if [ ${_FORCE} = 1 ]; then
-    log "Forcing update."
+# the running script is replaced by the update, so work from a copy
+if [ "$1" = install ] && [ "$0" != /tmp/autoupdate.sh ]; then
+	cp "$0" /tmp/autoupdate.sh && exec /bin/sh /tmp/autoupdate.sh install
 fi
 
-if [ ${_PRINTONLY} = 1 ]; then
-    log "Print actions only, do nothing."
-fi
+say() {
+	echo "$1"
+	echo "$1" > "$STATUS"
+}
 
-if [ ${_BACKUP} = 1 ]; then
-  log "Backing up files."
-fi
+fail() {
+	say "Failed: $1"
+	exit 1
+}
 
-action "rm -rf ${DESTOVERRIDE} 2>/dev/null"
+[ -f "$SD/config/update.conf" ] || cp "$SD/config/update.conf.dist" "$SD/config/update.conf"
+. "$SD/config/update.conf"
+API="${UPDATE_API:-https://api.github.com/repos}"
+RAW="${UPDATE_RAW:-https://raw.githubusercontent.com}"
 
-if [ -f "$VERSION_FILE" ]; then
-    LOCALCOMMITID=$(${JQ} -r .commit ${VERSION_FILE})
-    LOCALREPO=$(${JQ} -r .repo ${VERSION_FILE})
-    if [ -z "$LOCALREPO" ]; then LOCALREPO="$REPO"; fi
-    if [ ${LOCALREPO} = ${REPO} ] && [ ${LOCALCOMMITID} = ${REMOTECOMMITID} ]; then
-        logerror "You are currently on the latest version"
-        echo "You are currently on the latest version"
-        exit 1
-    elif [ ${LOCALREPO} = ${REPO} ]; then
-        echo "Need to upgrade from ${LOCALCOMMITID} to ${REMOTECOMMITID}"
-        log "Getting list of remote files."
-        FILES=$(curl -s ${GITHUBURL}/${REPO}/compare/${LOCALCOMMITID}...${REMOTECOMMITID} | ${JQ} -r '.files[].raw_url' | grep ${REMOTEFOLDER})
-    else
-        echo "Repo has changed. Upgrade to last commit ${REMOTECOMMITID}"
-        log "Getting list of remote files."
-        FIRST=$(curl -s ${GITHUBURL}/${REPO}/contents/${REMOTEFOLDER}?ref=${BRANCH})
-        FILES=$(getfiles "${FIRST}")
-    fi
-else
-    echo "Version file missing. Upgrade to last commit ${REMOTECOMMITID}"
-    log "Getting list of remote files."
-    FIRST=$(curl -s ${GITHUBURL}/${REPO}/contents/${REMOTEFOLDER}?ref=${BRANCH})
-    FILES=$(getfiles "${FIRST}")
-fi
+# settings, passwords, keys, the list of services that start and your own scripts
+is_kept() {
+	case "$1" in
+		config/update.conf.dist) return 1 ;;
+		*.conf | *.user | etc/passwd | etc/shadow | root/*) return 0 ;;
+		config/autostart/* | config/cron/* | config/userscripts/*) return 0 ;;
+	esac
+	return 1
+}
 
-if [ $_PROGRESS = 1 ]; then
-   _NBTOTALFILES=$(echo $FILES | wc -w)
-   log Number of file to update $_NBTOTALFILES
-   echo -n 0 > /tmp/progress
-fi
+# is_older 2.0.0-x 2.1.0-x: compares the three numbers
+is_older() {
+	printf '%s\n%s\n' "$1" "$2" | awk -F '[.-]' '{ v[NR] = $1 * 1000000 + $2 * 1000 + $3 } END { exit !(v[1] < v[2]) }'
+}
 
-# For all the repository files
-for i in ${FILES}
-do
-    progress
-    # String to remove to get the local path
-    LOCALFILE=$(echo ${i} | awk -F ${REMOTEFOLDER}/ '{print $2}')
-    # Remove files that match the filter
-    res=$(ismatch ${LOCALFILE})
-    if [ "$res" == "match" ]; then
-        echo "${LOCALFILE} is excluded due to filter."
-        continue
-    fi
-    # Get the file temporally to calculate SHA
-    curl -s ${i} -o ${TMPFILE} 2>/dev/null
-    if [ ! -f ${TMPFILE} ]; then
-        echo "Can not get remote file $i, exiting."
-        exit 1
-    fi
-    # sometimes zero byte files are received, which overwrite the local files, we ignore those files
-    # exception: files that are hidden i.e. start with dot. Ex: files like ".gitkeep"
-    if [[ ! -s ${TMPFILE} ]] && [[ $(basename ${LOCALFILE} | cut -c1-1) != "." ]]; then
-        echo "Received zero byte file $i, exiting."
-        exit 1
-    fi
-    # Check the file exists in local
-    if [ -f "${DESTFOLDER}/${LOCALFILE}" ]; then
-        REMOTESHA=$(${SHA} ${TMPFILE} 2>/dev/null | cut -d "=" -f 2)
-        # Calculate the remote and local SHA
-        LOCALSHA=$(${SHA} ${DESTFOLDER}${LOCALFILE} 2>/dev/null | cut -d "=" -f 2)
+find_latest() {
+	COMMIT=$($CURL --max-time 20 -H 'Accept: application/vnd.github.sha' "$API/$UPDATE_REPO/commits/$UPDATE_BRANCH" 2>/tmp/update.err) ||
+		fail "no answer from GitHub ($(head -n 1 /tmp/update.err | cut -c 1-120))"
+	case "$COMMIT" in
+		*[!0-9a-f]* | '') fail "unexpected answer from GitHub" ;;
+	esac
+	[ "${#COMMIT}" -eq 40 ] || fail "unexpected answer from GitHub"
+	# the firmware from before the new web page has no version file: never go back to it
+	VERSION=$($CURL --max-time 20 "$RAW/$UPDATE_REPO/$COMMIT/firmware_mod/www/version" 2>/dev/null) ||
+		fail "$UPDATE_BRANCH has no version of this firmware"
+	case "$VERSION" in
+		*[!A-Za-z0-9._-]* | '') fail "unexpected version on GitHub" ;;
+	esac
+	CURRENT=$(cat "$SD/www/version" 2>/dev/null)
+	# never offer an older version than the one on the card
+	is_older "$VERSION" "$CURRENT" && VERSION=$CURRENT && OLDER=1
+	echo "$VERSION" > "$LATEST"
+}
 
-        # log "SHA of $LOCALFILE is ${LOCALSHA} ** remote is ${REMOTESHA}"
-        if [ "${REMOTESHA}" = "${LOCALSHA}" ] ; then
-            echo "${LOCALFILE} is up to date."
-        else
-            if [ ${_FORCE} = 1 ]; then
-                echo "${LOCALFILE} updated."
-                action "mkdir -p $(dirname ${DESTOVERRIDE}/${LOCALFILE}) 2>/dev/null"
-                if [ ${_BACKUP} = 1 ]; then
-                    action cp ${DESTFOLDER}${LOCALFILE} ${DESTOVERRIDE}/${LOCALFILE}${BACKUPEXT}
-                fi
-                action mv ${TMPFILE} ${DESTOVERRIDE}/${LOCALFILE}
-            else
-                echo "${LOCALFILE} needs to be updated. Overwrite?"
-                        echo "[Y]es or [N]o or [A]ll?"
-                rep=$(ask_yes_or_no )
-                if [ "${rep}" = "no" ]; then
-                    echo "${LOCALFILE} not updated"
-                    rm -f ${TMPFILE} 2>/dev/null
-                else
-                    action "mkdir -p $(dirname ${DESTOVERRIDE}/${LOCALFILE}) 2>/dev/null"
-                    if [ ${_BACKUP} = 1 ]; then
-                        action cp ${DESTFOLDER}${LOCALFILE} ${DESTOVERRIDE}/${LOCALFILE}${BACKUPEXT}
-                    fi
-                    action mv ${TMPFILE} ${DESTOVERRIDE}/${LOCALFILE}
+# the checksum git uses: sha1 of "blob <size>", a zero byte and the contents
+git_sha() {
+	{ printf 'blob %s\000' "$(stat -c %s "$1")"; cat "$1"; } | sha1sum | cut -d ' ' -f 1
+}
 
-                fi
-                if [ "${rep}" = "all" ]; then
-                    _FORCE=1
-                fi
-            fi
-        fi
-    else
-        if [ ${_FORCE} = 1 ]; then
-            echo "${LOCALFILE} created."
-            action "mkdir -p $(dirname ${DESTOVERRIDE}/${LOCALFILE}) 2>/dev/null"
-            action mv ${TMPFILE} ${DESTOVERRIDE}/${LOCALFILE}
-        else
-            echo "${LOCALFILE} doesn't exist, create it?"
-            echo "[Y]es or [N]o or [A]ll ?"
-            rep=$(ask_yes_or_no )
-            if [ "${rep}" = "no" ]; then
-                echo "${LOCALFILE} not created."
-                rm -f ${TMPFILE} 2>/dev/null
-            else
-                action "mkdir -p $(dirname ${DESTOVERRIDE}/${LOCALFILE}) 2>/dev/null"
-                action mv ${TMPFILE} ${DESTOVERRIDE}/${LOCALFILE}
-            fi
-            if [ "${rep}" = "all" ]; then
-                _FORCE=1
-            fi
-        fi
-    fi
-done
+install() {
+	mkdir "$LOCK" 2>/dev/null || { echo "An update is already running"; exit 1; }
+	trap 'rm -rf "$LOCK" "$NEW" /tmp/update.tree /tmp/update.list' EXIT
+	trap 'exit 1' INT TERM
+	say "Looking for the newest version"
+	find_latest
+	if [ -n "$OLDER" ]; then
+		say "Already up to date ($VERSION)"
+		exit 0
+	fi
+	$CURL --max-time 60 -o /tmp/update.tree "$API/$UPDATE_REPO/git/trees/$COMMIT?recursive=1" || fail "could not read the list of files"
+	[ "$(jq -r .truncated /tmp/update.tree)" = false ] || fail "the list of files is incomplete"
+	jq -r '.tree[] | select(.type == "blob" and (.path | startswith("firmware_mod/"))) | "\(.sha) \(.size) \(.path[13:])"' /tmp/update.tree > /tmp/update.all || fail "could not read the list of files"
+	[ "$(wc -l < /tmp/update.all)" -gt 100 ] || fail "the list of files is incomplete"
 
-if [ $_PROGRESS = 1 ]; then
-   echo -n 100 > /tmp/progress
-fi
+	say "Comparing the files on the card"
+	: > /tmp/update.list
+	TOTAL=0
+	while read -r sha size path; do
+		case "$path" in
+			/* | ../* | */../* | *[!A-Za-z0-9_./+-]*) continue ;;
+		esac
+		if [ -f "$SD/$path" ]; then
+			is_kept "$path" && continue
+			[ "$(stat -c %s "$SD/$path")" = "$size" ] && [ "$(git_sha "$SD/$path")" = "$sha" ] && continue
+		else
+			case "$path" in
+				config/autostart/* | root/* | */.gitkeep) continue ;;
+			esac
+		fi
+		echo "$sha $path" >> /tmp/update.list
+		TOTAL=$((TOTAL + size / 1024 + 1))
+	done < /tmp/update.all
+	rm -f /tmp/update.all
+	COUNT=$(wc -l < /tmp/update.list)
+	if [ "$COUNT" -eq 0 ]; then
+		say "Already up to date ($VERSION)"
+		exit 0
+	fi
+	FREE=$(df -k "$SD" | awk 'END { print $(NF - 2) }')
+	[ "$FREE" -gt $((TOTAL + 10240)) ] || fail "not enough free space on the card"
 
+	rm -rf "$NEW"
+	N=0
+	while read -r sha path; do
+		N=$((N + 1))
+		say "Downloading $N of $COUNT"
+		mkdir -p "$NEW/$(dirname "$path")"
+		$CURL --max-time 600 -o "$NEW/$path" "$RAW/$UPDATE_REPO/$COMMIT/firmware_mod/$path" < /dev/null || fail "could not download $path; nothing was changed"
+		[ "$(git_sha "$NEW/$path")" = "$sha" ] || fail "$path arrived damaged; nothing was changed"
+	done < /tmp/update.list
+	sync
 
-if [ -d ${DESTOVERRIDE} ] && [ $(ls -l ${DESTOVERRIDE}/* | wc -l 2>/dev/null) > 1 ]; then
-    echo "--------------- Stopping services ---------"
-    for i in /system/sdcard/controlscripts/*; do
-        echo stopping $i
-        $i stop &> /dev/null
-    done
-    pkill lighttpd.bin 2> /dev/null
-    pkill bftpd  2> /dev/null
+	say "Installing $VERSION"
+	while read -r sha path; do
+		mkdir -p "$SD/$(dirname "$path")"
+		mv -f "$NEW/$path" "$SD/$path" || fail "could not write $path; run the update again"
+	done < /tmp/update.list
+	sync
+	say "Installed $VERSION, restarting"
+	[ -n "$UPDATE_NO_REBOOT" ] || { sleep 3; reboot; }
+}
 
-    echo "--------------- Updating files ----------"
-    action "cp -Rf ${DESTOVERRIDE}/* ${DESTFOLDER} 2>/dev/null"
-    action "rm -Rf ${DESTOVERRIDE}/* 2>/dev/null"
-
-    # Everythings was OK, save the date
-    generateVersionFile
-    echo "---------------    Reboot    ------------"
-    if [ ${_FORCEREBOOT} = 1 ]; then
-        countdownreboot
-    else
-        echo "A reboot is needed, do you want to reboot now?"
-        echo "[Y]es or [N]o"
-        rep=$(ask_yes_or_no )
-        if [ "${rep}" = "yes" ]; then
-            countdownreboot
-        fi
-    fi
-else
-    generateVersionFile
-    echo "No files to update."
-fi
+case "$1" in
+	check) STATUS=/tmp/update.check; find_latest ;;
+	install) install ;;
+	*)
+		echo "Usage: $0 check|install"
+		exit 1
+		;;
+esac
