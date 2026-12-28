@@ -211,7 +211,20 @@ async function settingsForm(view, name, title, note) {
 		}
 		input.id = name + '-' + key;
 		inputs.push({ key, input, initial: input.value });
-		form.append(el('div', { className: 'row' }, el('label', { htmlFor: input.id, textContent: label }), input));
+		let control = input;
+		if (type === 'secret') {
+			/* Corrigido por IA (Claude): shows what is being typed; the saved password is never sent to the page */
+			const toggle = el('button', { type: 'button', textContent: 'Show' });
+			toggle.onclick = () => {
+				const hidden = input.type === 'password';
+				input.type = hidden ? 'text' : 'password';
+				toggle.textContent = hidden ? 'Hide' : 'Show';
+			};
+			input.autocapitalize = 'off';
+			input.spellcheck = false;
+			control = el('span', { className: 'secret' }, input, toggle);
+		}
+		form.append(el('div', { className: 'row' }, el('label', { htmlFor: input.id, textContent: label }), control));
 	}
 	form.append(el('div', { className: 'buttons' }, el('button', { className: 'primary', textContent: 'Save' })));
 	form.onsubmit = async event => {
@@ -311,7 +324,7 @@ const PAGES = {
 	},
 	mqtt: view => settingsForm(view, 'mqtt', 'MQTT'),
 	network: view => settingsForm(view, 'network', 'Network and time',
-		'A wrong Wi-Fi name or password leaves the camera unreachable until the card is edited. Changes to Wi-Fi and SSH apply after a restart.'),
+		'If the Wi-Fi name or password is wrong, the camera brings its own network (dafang-…) back after about a minute. Changes to Wi-Fi and SSH apply after a restart.'),
 
 	async services(view) {
 		const data = await run(api('service.sh'));
