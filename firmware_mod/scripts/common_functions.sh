@@ -177,8 +177,11 @@ ir_cut(){
 # Calibrate and control the motor
 # use like: motor up 100
 motor(){
-  ov=$(onvif_srvd status)
-  [ "${ov}" == "ON" ] && onvif_srvd off
+  # Corrigido por IA (Claude): reading the position must not restart onvif_srvd,
+  # and its messages must not end up in the value published over MQTT.
+  ov="OFF"
+  [ "$1" != "status" ] && ov=$(onvif_srvd status)
+  [ "${ov}" == "ON" ] && onvif_srvd off > /dev/null 2>&1
 
   if [ -z "$2" ]
   then
@@ -215,7 +218,7 @@ motor(){
 	fi
 	;;
   esac
-  [ "${ov}" == "ON" ] && onvif_srvd on
+  [ "${ov}" == "ON" ] && onvif_srvd on > /dev/null 2>&1
 }
 
 update_motor_pos(){
@@ -362,13 +365,13 @@ mqtt_control(){
 mqtt_status(){
   case "$1" in
   on)
-	/system/sdcard/controlscripts/mqtt_status start
+	/system/sdcard/controlscripts/mqtt-status start
 	;;
   off)
-	/system/sdcard/controlscripts/mqtt_status stop
+	/system/sdcard/controlscripts/mqtt-status stop
 	;;
   status)
-	if /system/sdcard/controlscripts/mqtt_status status | grep -q "PID"
+	if /system/sdcard/controlscripts/mqtt-status status | grep -q "PID"
 	then
 		echo "ON"
 	else
@@ -500,70 +503,6 @@ motion_led(){
 		echo "ON"
 		;;
 	  false)
-		echo "OFF"
-		;;
-	esac
-  esac
-}
-
-# Control the motion detection mail function
-motion_send_mail(){
-  case "$1" in
-  on)
-	rewrite_config /system/sdcard/config/motion.conf send_email "true"
-	;;
-  off)
-	rewrite_config /system/sdcard/config/motion.conf send_email "false"
-	;;
-  status)
-	status=$(grep '^[^#;]' /system/sdcard/config/motion.conf|grep 'send_email'|cut -f2 -d \=)
-	case $status in
-	  false)
-		echo "OFF"
-		;;
-	  true)
-		echo "ON"
-		;;
-	esac
-  esac
-}
-
-# Control the telegram service
-telegram_bot(){
-  case "$1" in
-  on)
-	/system/sdcard/controlscripts/telegram-bot start
-	;;
-  off)
-	/system/sdcard/controlscripts/telegram-bot stop
-	;;
-  status)
-	if /system/sdcard/controlscripts/telegram-bot status | grep -q "PID"
-	then
-		echo "ON"
-	else
-		echo "OFF"
-	fi
-	;;
-  esac
-}
-
-# Control the motion detection Telegram function
-motion_send_telegram(){
-  case "$1" in
-  on)
-	rewrite_config /system/sdcard/config/motion.conf send_telegram "true"
-	;;
-  off)
-	rewrite_config /system/sdcard/config/motion.conf send_telegram "false"
-	;;
-  status)
-	status=$(grep '^[^#;]' /system/sdcard/config/motion.conf|grep 'send_telegram'|cut -f2 -d \=)
-	case $status in
-	  true)
-		echo "ON"
-		;;
-	  *)
 		echo "OFF"
 		;;
 	esac
@@ -745,7 +684,7 @@ auto_night_mode(){
 	  /system/sdcard/controlscripts/auto-night-detection stop
 	  ;;
 	status)
-	  if [ -f /run/auto-night-detection.pid ]; then
+	  if /system/sdcard/controlscripts/auto-night-detection status 2>/dev/null | grep -q "PID"; then
 		echo "ON";
 	  else
 		echo "OFF"

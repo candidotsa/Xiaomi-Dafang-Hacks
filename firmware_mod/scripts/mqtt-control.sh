@@ -2,6 +2,14 @@
 
 . /system/sdcard/config/mqtt.conf
 . /system/sdcard/scripts/common_functions.sh
+. /system/sdcard/scripts/camera_control.sh
+. /system/sdcard/scripts/mqtt_yi.sh
+
+# Corrigido por IA (Claude): numbers received over MQTT are checked before use
+is_number() {
+  case "$1" in ''|*[!0-9]*) return 1 ;; esac
+  [ "${#1}" -le 5 ]
+}
 
 killall mosquitto_sub 2> /dev/null
 killall mosquitto_sub.bin 2> /dev/null
@@ -17,21 +25,44 @@ while true; do
 		logger "MQTT: credentials are not valid"
 		break 2
 		;;
-	14)
-		# Connection error, retry
+	*)
+		# Corrigido por IA (Claude): any other error also waits, instead of
+		# retrying in a tight loop (a name that does not resolve, for example)
 		logger "MQTT: cannot connect to $HOST at $PORT, retry in 60s"
 		sleep 60
 		;;
   esac
 done
 
-/system/sdcard/bin/mosquitto_sub.bin -v -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/# -t "${LOCATION}/set" ${MOSQUITTOOPTS} | while read -r line ; do
+# Corrigido por IA (Claude): "online" is published again every minute, because
+# the broker publishes the will ("offline") when the connection drops and
+# mosquitto_sub reconnects without saying anything.
+( while kill -0 $$ 2> /dev/null; do yi_publish status online; sleep 60; done ) &
+yi_publish_all
+
+while true; do
+/system/sdcard/bin/mosquitto_sub.bin -v -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/# -t "${LOCATION}/set" -T "${TOPIC}/motion_detection_image" --will-topic "${TOPIC}/status" --will-payload offline --will-retain ${MOSQUITTOOPTS} | while read -r line ; do
   case $line in
+	# Yi camera topics. An empty message asks for all the states.
+	"${TOPIC}/cmnd/camera"|"${TOPIC}/cmnd/camera (null)")
+	  yi_publish status online
+	  yi_publish_all
+	;;
+
+	"${TOPIC}/cmnd/camera/"*)
+	  request=${line#"${TOPIC}/cmnd/camera/"}
+	  name=${request%% *}
+	  value=${request#* }
+	  if yi_set "$name" "$value" > /dev/null 2>&1 < /dev/null; then
+		yi_publish_state "$name"
+	  fi
+	;;
+
 	"${LOCATION}/set announce")
 	  /system/sdcard/scripts/mqtt-autodiscovery.sh
 	  ;;
 	"${TOPIC}/set help")
-	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/help ${MOSQUITTOOPTS} -m "possible commands: configured topic + Yellow_LED/set on/off, configured topic + Blue_LED/set on/off, configured topic + set with the following commands: status, $(grep \)$ /system/sdcard/www/cgi-bin/action.cgi | grep -v '[=*]' | sed -e "s/ //g" | grep -v -E '(osd|setldr|settz|showlog)' | sed -e "s/)//g")"
+	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/help ${MOSQUITTOOPTS} -m "possible commands: configured topic + Yellow_LED/set on/off, configured topic + Blue_LED/set on/off, configured topic + set with the following commands: status, $(sed -n 's/^\t\t\([a-z0-9_-]*\)) .*/\1/p' /system/sdcard/scripts/camera_control.sh | tr '\n' ' ')"
 	;;
 
 	"${TOPIC}/set status")
@@ -42,7 +73,13 @@ done
 	  AUDIOFILE=$(echo "$line" | awk '{print $2}')
 	  VOLUME=$(echo "$line" | awk '{print $3}')
 	  VOLUME=${VOLUME:-50}
-	  /system/sdcard/bin/audioplay "/system/sdcard/media/$AUDIOFILE" "$VOLUME" $
+	  # Corrigido por IA (Claude): only files inside media/
+	  case "$AUDIOFILE" in
+		/*|*..*) logger "MQTT: audio file refused" ;;
+		*)
+		  is_number "$VOLUME" && /system/sdcard/bin/audioplay "/system/sdcard/media/$AUDIOFILE" "$VOLUME" < /dev/null
+		  ;;
+	  esac
 	;;
 
 	"${TOPIC}/leds/blue")
@@ -245,34 +282,6 @@ done
 	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/motion/mqtt_snapshot ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(motion_mqtt_snapshot status)"
 	;;
 
-   "${TOPIC}/motion/send_mail")
-	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/motion/send_mail ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(motion_send_mail status)"
-	;;
-
-	"${TOPIC}/motion/send_mail/set ON")
-	  motion_send_mail on
-	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/motion/send_mail ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(motion_send_mail status)"
-	;;
-
-	"${TOPIC}/motion/send_mail/set OFF")
-	  motion_send_mail off
-	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/motion/send_mail ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(motion_send_mail status)"
-	;;
-
-   "${TOPIC}/motion/send_telegram")
-	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/motion/send_telegram ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(motion_send_telegram status)"
-	;;
-
-	"${TOPIC}/motion/send_telegram/set ON")
-	  motion_send_telegram on
-	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/motion/send_telegram ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(motion_send_telegram status)"
-	;;
-
-	"${TOPIC}/motion/send_telegram/set OFF")
-	  motion_send_telegram off
-	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/motion/send_telegram ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(motion_send_telegram status)"
-	;;
-
 	"${TOPIC}/motion/tracking")
 	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/motion/tracking ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(motion_tracking status)"
 	;;
@@ -423,24 +432,13 @@ done
 	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/snapshot ${MOSQUITTOOPTS} ${MOSQUITTOPUBOPTS} -f "$filename"
 	;;
 
-	"${TOPIC}/update/set update")
-	  if [ -f "/system/sdcard/VERSION" ]; then
-	  	branch=$(/system/sdcard/bin/jq -r .branch /system/sdcard/VERSION)
-	  else
-	    branch="master"
-	  fi
-	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/update ${MOSQUITTOOPTS} ${MOSQUITTOPUBOPTS} -m "Upgrade started"
-	  result=$(/bin/sh /system/sdcard/autoupdate.sh -s -v -f -r $branch)
-	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/update ${MOSQUITTOOPTS} ${MOSQUITTOPUBOPTS} -m "Upgrade finish: ${result}"	  
-	;;
-
 	"${TOPIC}/hwvolume")
 	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/hwvolume ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(hwvolume status)"
 	;;
 
 	"${TOPIC}/hwvolume/set"*)
 		VOLUME=$(echo "$line" | awk '{print $2}')
-		hwvolume "$VOLUME"
+		is_number "$VOLUME" && [ "$VOLUME" -le 100 ] && hwvolume "$VOLUME"
 	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/hwvolume ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(hwvolume status)"
 	;;
 
@@ -450,21 +448,22 @@ done
 
 	"${TOPIC}/swvolume/set"*)
 		VOLUME=$(echo "$line" | awk '{print $2}')
-		swvolume "$VOLUME"
+		is_number "$VOLUME" && [ "$VOLUME" -le 100 ] && swvolume "$VOLUME"
 	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}"/swvolume ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(swvolume status)"
 	;;
 
 	"${TOPIC}/set "*)
 	  COMMAND=$(echo "$line" | awk '{print $2}')
-	  #echo "$COMMAND"
-	  F_cmd="${COMMAND}" /system/sdcard/www/cgi-bin/action.cgi -o /dev/null 2>/dev/null
-	  if [ $? -eq 0 ]; then
-		/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}/${COMMAND}" ${MOSQUITTOOPTS} -m "OK (this means: action.cgi invoke with parameter ${COMMAND}, nothing more, nothing less)"
+	  # Corrigido por IA (Claude): only the actions listed in camera_control.sh
+	  if run_action "$COMMAND" > /dev/null 2>&1 < /dev/null; then
+		/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}/${COMMAND}" ${MOSQUITTOOPTS} -m "OK"
 	  else
-		/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}/error" ${MOSQUITTOOPTS} -m "An error occured when executing ${line}"
+		/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}/error" ${MOSQUITTOOPTS} -m "Unknown command"
 	  fi
 	  # Publish updated states
 	  /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}" ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -m "$(/system/sdcard/scripts/mqtt-status.sh)"
 	;;
   esac
+done
+  sleep 10
 done

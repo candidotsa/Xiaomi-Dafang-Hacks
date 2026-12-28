@@ -1,6 +1,12 @@
+# yihack-web v1
+# Corrigido por IA (Claude): the line above tells controlscripts/lighttpd that
+# this configuration is current. Older ones are saved and replaced.
+
 server.document-root = "/system/sdcard/www"
 server.pid-file = "/run/lighttpd.pid"
 server.port = 80
+server.tag = ""
+server.max-request-size = 128
 
 # uncomment to allow more exotic hostnames e.g. with underscores
 #server.http-parseopt-host-strict = "disable"
@@ -11,57 +17,62 @@ mimetype.assign = (
   ".jpg" => "image/jpeg",
   ".png" => "image/png",
   ".css" => "text/css",
-  ".js" => "text/javascript"
+  ".js" => "text/javascript",
+  ".tsv" => "text/tab-separated-values",
+  ".svg" => "image/svg+xml",
+  ".mp4" => "video/mp4",
+  ".avi" => "video/x-msvideo",
+  ".h264" => "video/h264"
 )
 index-file.names = ( "index.html" )
-server.modules = ("mod_alias",
+server.modules = ("mod_rewrite",
+		  "mod_redirect",
 		  "mod_auth",
 		  "mod_authn_file",
-		  "mod_redirect",
-		  "mod_rewrite",
+		  "mod_alias",
+		  "mod_setenv",
 		  "mod_cgi",
-		  "mod_fastcgi",
 		  "mod_dirlisting",
 		  "mod_staticfile",
-		  "mod_accesslog",
 		  "mod_openssl")
 
-cgi.assign = ( ".cgi" => "/bin/sh" )
+# Only the files in cgi-bin are run
+$HTTP["url"] =~ "^/cgi-bin/" {
+	cgi.assign = ( ".sh" => "/bin/sh", ".json" => "/bin/sh" )
+}
 
-#If below 4 lines are commented out then SSL is disabled if un-commented SSL is enabled
-#SSL is enabled by default
-#If disabling SSL you must clear your site cookie
+# The same pages on http (used by the Home Assistant yi_hack integration, as on
+# the Yi cameras) and on https. Both ask for the password, also from 127.0.0.1.
 $SERVER["socket"] == ":443" {
-  ssl.engine = "enable"
-  ssl.pemfile = "/system/sdcard/config/lighttpd.pem"
+	ssl.engine = "enable"
+	ssl.pemfile = "/system/sdcard/config/lighttpd.pem"
+	# Corrigido por IA (Claude): TLS 1.2 stays allowed, for older devices
+	ssl.openssl.ssl-conf-cmd = ("MinProtocol" => "TLSv1.2")
 }
 
-# Support letsencrypt SSL cert paths
-# (we don't want to upgrade to SSL nor auth' this path)
-$HTTP["url"] !~ "^/.well-known/(.*)" {
-
-	$HTTP["scheme"] == "https" {
-		auth.backend				= "htdigest"
-		auth.backend.htdigest.userfile = "/system/sdcard/config/lighttpd.user"
-		auth.require = ( "/" => ("method" => "basic", "realm" => "all", "require" => "user=root"))
-		alias.url = ( "/viewer" => "/system/sdcard/DCIM/" )
-		$HTTP["url"] =~ "^/viewer($|/)" { server.dir-listing = "enable" }
-	}
-
-#If below 7 lines are commented out then SSL is disabled if un-commented SSL is enabled
-#SSL is enabled by default
-#If disabling SSL you must clear your site cookie
-	$HTTP["scheme"] == "http" {
-		# Do not apply rule to 127.0.0.1, for ssh tunnels
-		$HTTP["remote-ip"] != "127.0.0.1" {
-			# capture vhost name with regex conditiona -> %0 in redirect pattern
-			# must be the most inner block to the redirect rule
-			$HTTP["host"] =~ ".*" {
-				url.redirect = (".*" => "https://%0$0")
-			}
-		}
-	}
+# Everything needs the password, except the Let's Encrypt challenge files
+$HTTP["url"] !~ "^/\.well-known/acme-challenge/[A-Za-z0-9_-]+$" {
+	auth.backend = "htdigest"
+	auth.backend.htdigest.userfile = "/system/sdcard/config/lighttpd.user"
+	auth.require = ( "/" => ("method" => "basic", "realm" => "all", "require" => "user=root"))
 }
+
+setenv.add-response-header = (
+	"X-Content-Type-Options" => "nosniff",
+	"X-Frame-Options" => "SAMEORIGIN",
+	"Referrer-Policy" => "no-referrer",
+	"Content-Security-Policy" => "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
+)
+
+# Motion videos, with the date folder written as YYYY/MM/DD (Home Assistant)
+url.rewrite-once = ( "^/alarm_record/([0-9]{4})/([0-9]{2})/([0-9]{2})/([^?]*)" => "/alarm_record/$1-$2-$3/$4" )
+url.redirect = ( "^/viewer$" => "/viewer/" )
+# Both sides of an alias end in "/", so that nothing outside the folder is reached
+alias.url = (
+	"/alarm_record/" => "/system/sdcard/DCIM/Motion/Videos/",
+	"/viewer/" => "/system/sdcard/DCIM/"
+)
+$HTTP["url"] =~ "^/viewer/" { dir-listing.activate = "enable" }
 
 ## enable debugging
 #debug.log-request-header	= "enable"
@@ -70,11 +81,6 @@ $HTTP["url"] !~ "^/.well-known/(.*)" {
 #debug.log-file-not-found	= "enable"
 #debug.log-condition-handling	= "enable"
 
-## where to send error-messages to
+# No access log: /tmp is in memory and the log only grows
 server.errorlog			= "/tmp/lighttpd-error.log"
-
-## CGI (etc) stderr log
 server.breakagelog		= "/tmp/lighttpd-cgi-stderr.log"
-
-## accesslog module
-accesslog.filename		= "/tmp/lighttpd-access.log"

@@ -15,7 +15,8 @@ status()
 
 start()
 {
-  if [ -f $PIDFILE ]; then
+  # Corrigido por IA (Claude): a PID file left by a crash does not count
+  if [ -n "$(status 2>/dev/null)" ]; then
 	echo "MQTT Control already running";
   else
 	. /system/sdcard/config/mqtt.conf
@@ -26,7 +27,7 @@ start()
 	  /system/sdcard/scripts/mqtt-autodiscovery.sh
 	fi
 	echo "Starting MQTT - Control"
-	/system/sdcard/bin/busybox nohup /system/sdcard/scripts/mqtt-control.sh &>/dev/null &
+	/system/sdcard/bin/busybox nohup /system/sdcard/scripts/mqtt-control.sh > /dev/null 2>&1 < /dev/null &
 	echo "$!" > "$PIDFILE"
   fi
 }

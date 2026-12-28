@@ -1,0 +1,55 @@
+#!/bin/sh
+# Corrigido por IA (Claude): starts again the services that stopped by
+# themselves. A service that was stopped on purpose has no PID file and is left
+# alone.
+PIDFILE="/run/watchdog.pid"
+SD=/system/sdcard
+WATCHED="rtsp lighttpd dropbear mqtt-control mqtt-status auto-night-detection"
+
+status()
+{
+  pid="$(cat "$PIDFILE" 2>/dev/null)"
+  if [ "$pid" ]; then
+	kill -0 "$pid" 2>/dev/null && echo "PID: $pid" || return 1
+  fi
+}
+
+check()
+{
+  for name in $WATCHED; do
+	pid="$(cat "/run/$name.pid" 2>/dev/null)"
+	if [ "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+	  echo "$(date) $name stopped, starting it again" >> "$SD/log/watchdog.log"
+	  "$SD/controlscripts/$name" start > /dev/null 2>&1 < /dev/null
+	fi
+  done
+}
+
+start()
+{
+  if [ "$(status)" != "" ]; then
+	echo "The watchdog is already running"
+  else
+	echo "Starting watchdog"
+	( while true; do sleep 60; check; done ) > /dev/null 2>&1 < /dev/null &
+	echo "$!" > "$PIDFILE"
+  fi
+}
+
+stop()
+{
+  pid="$(cat "$PIDFILE" 2>/dev/null)"
+  if [ "$pid" ]; then
+	kill "$pid"
+	rm "$PIDFILE" 1> /dev/null 2>&1
+  fi
+}
+
+if [ $# -eq 0 ]; then
+  start
+else
+  case $1 in start|stop|status)
+	$1
+	;;
+  esac
+fi

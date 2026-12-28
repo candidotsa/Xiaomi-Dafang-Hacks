@@ -22,7 +22,8 @@ status()
 
 start()
 {
-  if [ -f $PIDFILE ]; then
+  # Corrigido por IA (Claude): a PID file left by a crash does not count
+  if [ -n "$(status 2>/dev/null)" ]; then
 	echo "Recording already running.";
   else
 	echo "Started recording."
@@ -33,8 +34,15 @@ start()
 	# Create the recording with timestamp
 	RECORDING_PATH="$DCIM_PATH/$SUB_DIR/$FILE_NAME"
 	# wait for rtspserver to become available
-	until pids=$(pidof v4l2rtspserver-master)
+	# Corrigido por IA (Claude): give up after 15 s instead of waiting for ever
+	tries=0
+	until pidof v4l2rtspserver-master > /dev/null
 	do
+	  tries=$((tries + 1))
+	  if [ "$tries" -ge 15 ]; then
+		echo "The video server is not running, nothing to record."
+		return 1
+	  fi
 	  sleep 1
 	done
 	/system/sdcard/bin/busybox nohup /system/sdcard/bin/avconv -flags low_delay -fflags nobuffer -probesize 32 -i rtsp://"$CREDENTIALS"0.0.0.0:$PORT/unicast -strict experimental -y -vcodec copy -an $RECORDING_PATH &>/dev/null &

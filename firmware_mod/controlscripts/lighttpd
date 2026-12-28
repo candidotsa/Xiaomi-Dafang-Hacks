@@ -2,11 +2,18 @@
 PIDFILE="/run/lighttpd.pid"
 
 ## Create a certificate for the webserver
-if [ ! -f /system/sdcard/config/lighttpd.pem ]; then 
+PEM=/system/sdcard/config/lighttpd.pem
+
+make_cert()
+{
   export OPENSSL_CONF=/system/sdcard/config/openssl.cnf 
-  /system/sdcard/bin/openssl req -new -x509 -keyout /system/sdcard/config/lighttpd.pem -out /system/sdcard/config/lighttpd.pem -days 365 -nodes -subj "/C=DE/ST=Bavaria/L=Munich/O=.../OU=.../CN=.../emailAddress=..."
-  chmod 400 /system/sdcard/config/lighttpd.pem 
+  /system/sdcard/bin/openssl req -new -x509 -newkey rsa:2048 -sha256 -keyout $PEM -out $PEM -days 3650 -nodes -subj "/C=DE/ST=Bavaria/L=Munich/O=.../OU=.../CN=.../emailAddress=..."
+  chmod 400 $PEM
   echo "Created new certificate for webserver"
+}
+
+if [ ! -f $PEM ]; then
+  make_cert
 fi
 
 status()
@@ -24,8 +31,21 @@ start()
 	echo "A web server is already running, please stop it or reboot"
   else
 	echo "Starting web server..."
-	if [ ! -f /system/sdcard/config/lighttpd.conf ]; then 
-	  cp /system/sdcard/config/lighttpd.conf.dist /system/sdcard/config/lighttpd.conf
+	# Corrigido por IA (Claude): browsers and the new TLS library refuse the
+	# short keys made by older versions, so HTTPS would stop working. The old
+	# certificate is kept as lighttpd.pem.old.
+	if /system/sdcard/bin/openssl x509 -in $PEM -noout -text 2>/dev/null | grep -qE 'Public-Key: \((512|768|1024) bit\)'; then
+	  mv -f $PEM $PEM.old
+	  make_cert
+	fi
+	# Corrigido por IA (Claude): a configuration from the old web pages does not
+	# work with the new ones, so it is saved as lighttpd.conf.old and replaced.
+	CONF=/system/sdcard/config/lighttpd.conf
+	if [ -f "$CONF" ] && ! grep -q '^# yihack-web v1' "$CONF"; then
+	  mv "$CONF" "$CONF.old"
+	fi
+	if [ ! -f "$CONF" ]; then
+	  cp "$CONF.dist" "$CONF"
 	fi
 	/system/sdcard/bin/lighttpd -f /system/sdcard/config/lighttpd.conf
   fi

@@ -6,7 +6,9 @@
 # Depends on curl, jq (json parser), openssl (SHA calculation)
 
 # owner name and repo name
-REPO="EliasKotlyar/Xiaomi-Dafang-Hacks"
+# Corrigido por IA (Claude): updates come from this fork, and the certificate of
+# the server is checked (no more "curl -k")
+REPO="candidotsa/Xiaomi-Dafang-Hacks"
 # Branch to use
 BRANCH="master"
 # Initial remote folder
@@ -18,7 +20,7 @@ DESTOVERRIDE="/tmp/Update"
 EXCLUDEFILTER="*.conf|*.user|passwd|shadow"
 GITHUBURL="https://api.github.com/repos"
 GITHUBURLRAW="https://raw.githubusercontent.com"
-CURL="/system/sdcard/bin/curl -k -L"
+CURL="/system/sdcard/bin/curl -L"
 JQ="/system/sdcard/bin/jq"
 SHA="/system/sdcard/bin/openssl dgst -sha256"
 BASENAME="/system/sdcard/bin/busybox basename"

@@ -20,6 +20,8 @@ send_snapshot() {
 		if [ "$publish_mqtt_message" = true ] ; then
 			debug_msg "Send MQTT message"
 			/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "$TOPIC"/motion $MOSQUITTOOPTS $MOSQUITTOPUBOPTS -m "ON"
+			# Corrigido por IA (Claude): the same for the yi_hack integration
+			/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "$TOPIC"/motion_detection $MOSQUITTOOPTS -m "motion_start"
 		fi
 
 		if [ "$publish_mqtt_snapshot" = true ] ; then
@@ -27,37 +29,8 @@ send_snapshot() {
 			/system/sdcard/bin/jpegtran -scale 1/2 "$snapshot_tempfile" > "$snapshot_tempfile-s"
 			/system/sdcard/bin/jpegoptim -m 70 "$snapshot_tempfile-s"
 			/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "$TOPIC"/motion/snapshot/image $MOSQUITTOOPTS $MOSQUITTOPUBOPTS -f "$snapshot_tempfile-s"
+			/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "$TOPIC"/motion_detection_image $MOSQUITTOOPTS $MOSQUITTOPUBOPTS -f "$snapshot_tempfile-s"
 			rm "$snapshot_tempfile-s"
-		fi
-		) &
-	fi
-
-	# Send a telegram message
-	if [ "$send_telegram" = true ]; then
-		(
-		include /system/sdcard/config/telegram.conf
-
-		if [ "$telegram_alert_type" = "text" ] ; then
-			debug_msg "Send telegram text"
-			/system/sdcard/bin/telegram m "Motion detected"
-		elif [ "$telegram_alert_type" = "image" -o "$telegram_alert_type" = "video+image" ] ; then
-			debug_msg "Send telegram image"
-			/system/sdcard/bin/telegram p "$snapshot_tempfile"
-		fi
-		) &
-	fi
-
-	# Send a matrix message or image
-	if [ "$send_matrix" = true ]; then
-		(
-		include /system/sdcard/config/matrix.conf
-
-		if [ "$matrix_alert_type" = "text" ] ; then
-			debug_msg "Send matrix text"
-			/system/sdcard/bin/matrix m "Motion detected"
-		elif [ "$matrix_alert_type" = "image" -o "$matrix_alert_type" = "video+image" ] ; then
-			debug_msg "Send matrix image"
-			/system/sdcard/bin/matrix p "$filename" "$snapshot_tempfile"
 		fi
 		) &
 	fi
@@ -219,8 +192,6 @@ send_snapshot &
 if [ "$save_video" = true ] ||
    [ "$smb_video" = true ] ||
    [ "$dropbox_video" = true ] ||
-  ([ "$send_telegram" = true ] && ([ "$telegram_alert_type" = video+image ] || [ "$telegram_alert_type" = video ])) ||
-  ([ "$send_matrix" = true ] && ([ "$matrix_alert_type" = video+image ] || [ "$matrix_alert_type" = video ])) ||
    [ "$publish_mqtt_video" = true ]
 then
 	record_video
@@ -245,6 +216,8 @@ if [ "$save_video" = true ] ; then
 
 	chmod "$save_files_attr" "$video_tempfile"
 	cp "$video_tempfile" "$save_video_dir/$groupname/$filename.mp4"
+	# Corrigido por IA (Claude): thumbnail for the list of events
+	/system/sdcard/bin/jpegtran -scale 1/4 "$snapshot_tempfile" > "$save_video_dir/$groupname/$filename.jpg"
 	) &
 fi
 
@@ -335,57 +308,6 @@ if [ "$publish_mqtt_video" = true ] ; then
 	debug_msg "Send MQTT video"
 	/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "$TOPIC"/motion/video $MOSQUITTOOPTS $MOSQUITTOPUBOPTS -f "$video_tempfile"
 
-	) &
-fi
-
-# Send emails
-if [ "$send_email" = true ] ; then
-	debug_msg "Send emails"
-	/system/sdcard/scripts/sendPictureMail.sh &
-fi
-
-# Send a telegram message
-if [ "$send_telegram" = true ]; then
-	(
-	include /system/sdcard/config/telegram.conf
-
-	if [ "$telegram_alert_type" = "video" -o "$telegram_alert_type" = "video+image" ] ; then
-		if [ "$video_use_rtsp" = true ]; then
-			if [ "$AUDIOFORMAT" = "PCMU" ] || [ "$AUDIOFORMAT" = "OFF" ] ; then
-				# Convert file to mp4 and remove audio stream so video plays in telegram app
-				debug_msg "Send telegram video"
-				/system/sdcard/bin/avconv -i "$video_tempfile" -c:v copy -an "$video_tempfile"-telegram.mp4
-				/system/sdcard/bin/telegram v "$video_tempfile"-telegram.mp4
-				rm "$video_tempfile"-telegram.mp4
-			else
-				# avconv can't strip audio it doesn't understand
-				debug_msg "Send telegram video (only viable for external playback)"
-				/system/sdcard/bin/telegram v "$video_tempfile"
-			fi
-		else
-			/system/sdcard/bin/avconv -i "$video_tempfile" "$video_tempfile-lo.mp4"
-			/system/sdcard/bin/telegram v "$video_tempfile-lo.mp4"
-			rm "$video_tempfile-lo.mp4"
-		fi
-	fi
-	) &
-fi
-
-# Send a matrix video
-if [ "$send_matrix" = true ]; then
-	(
-	include /system/sdcard/config/matrix.conf
-
-	if [ "$matrix_alert_type" = "video" -o "$matrix_alert_type" = "video+image" ] ; then
-		debug_msg "Send matrix video"
-		if [ "$video_use_rtsp" = true ]; then
-			/system/sdcard/bin/matrix v "$filename" "$video_tempfile"
-		else
-			/system/sdcard/bin/avconv -i "$video_tempfile" "$video_tempfile-lo.mp4"
-			/system/sdcard/bin/matrix v "$filename" "$video_tempfile-lo.mp4"
-			rm -f "$video_tempfile-lo.mp4"
-		fi
-	fi
 	) &
 fi
 

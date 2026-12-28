@@ -206,6 +206,22 @@ if [ -f /system/sdcard/controlscripts/configureMotion ]; then
     . /system/sdcard/controlscripts/configureMotion  2>/dev/null
 fi
 
+## Corrigido por IA (Claude): when the new files are copied over an older
+## installation, remove what is left of the old web pages and of the email,
+## Telegram and Matrix features. Your own .conf files are not touched.
+SD=/system/sdcard
+rm -rf $SD/www/lib $SD/www/img
+rm -f $SD/www/cgi-bin/*.cgi $SD/www/favicon.ico $SD/www/json/timezone.json
+for f in camera control info live motion net_services sdcard softnight system; do
+  rm -f $SD/www/$f.html $SD/www/js/$f.js
+done
+rm -f $SD/www/js/index.js $SD/www/js/audio_capture.js $SD/www/js/audio_recorder.js
+rm -rf $SD/www/css/themes $SD/www/css/sw_night.css $SD/www/css/w3-*.css
+rm -f $SD/bin/telegram $SD/bin/matrix $SD/controlscripts/telegram-bot \
+      $SD/config/autostart/telegram-bot $SD/scripts/telegram-bot-daemon.sh \
+      $SD/scripts/sendPictureMail.sh $SD/config/telegram.conf.dist \
+      $SD/config/matrix.conf.dist $SD/config/sendmail.conf.dist
+
 ## Autostart all enabled services:
 for i in /system/sdcard/config/autostart/*; do
   $i &

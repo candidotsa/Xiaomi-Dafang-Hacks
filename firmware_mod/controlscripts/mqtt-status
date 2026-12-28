@@ -15,11 +15,12 @@ status()
 
 start()
 {
-  if [ -f $PIDFILE ]; then
+  # Corrigido por IA (Claude): a PID file left by a crash does not count
+  if [ -n "$(status 2>/dev/null)" ]; then
 	echo "MQTT-Status already running";
   else
 	echo "Starting MQTT-Status"
-	/system/sdcard/bin/busybox nohup /system/sdcard/scripts/mqtt-status-interval.sh &>/dev/null &
+	/system/sdcard/bin/busybox nohup /system/sdcard/scripts/mqtt-status-interval.sh > /dev/null 2>&1 < /dev/null &
 	echo "$!" > "$PIDFILE"
   fi
 }

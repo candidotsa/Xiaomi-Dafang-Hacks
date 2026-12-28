@@ -11,7 +11,11 @@ status()
 
 start()
 {
-  LOG=/dev/null
+  # Corrigido por IA (Claude): never two at the same time
+  if [ -n "$(status 2>/dev/null)" ]; then
+	echo "Timelapse already running"
+	return
+  fi
   echo "Starting timelapse"
   /system/sdcard/bin/busybox nohup /system/sdcard/scripts/timelapse.sh &> /dev/null &
   PID=$!
