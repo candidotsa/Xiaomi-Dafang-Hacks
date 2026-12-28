@@ -144,7 +144,9 @@ install() {
 	restart_services > /dev/null 2>&1
 	sleep 5
 	MORE=
-	grep -qE ' (run\.sh|bin/busybox|lib/.*|driver.*|scripts/wifi\.sh)$' /tmp/update.list && MORE=". Reboot when it suits you to finish"
+	grep -qE ' (run\.sh|bin/busybox|lib/.*|driver.*|scripts/wifi\.sh)$' /tmp/update.list && : > /tmp/update.reboot
+	# stays until the camera restarts, also when another update comes first
+	[ -f /tmp/update.reboot ] && MORE=". Reboot when it suits you to finish"
 	say "Installed $VERSION$MORE"
 }
 

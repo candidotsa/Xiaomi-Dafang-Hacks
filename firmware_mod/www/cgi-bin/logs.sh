@@ -14,7 +14,15 @@ mask() {
 
 printf 'Content-type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
 case "$NAME" in
-	system) tail -n 100 /var/log/* | mask ;;
+	system)
+		# the folder is /tmp: it also has programs and binary data
+		for f in /var/log/*.log /var/log/messages /var/log/update.status /var/log/update.err; do
+			[ -s "$f" ] || continue
+			echo "==> $f <=="
+			tail -n 100 "$f" | tr -d '\000-\010\013-\037' | mask
+			echo
+		done
+		;;
 	reboot) tail -n 200 "$SD/log/reboot.log" 2>/dev/null | mask ;;
 	watchdog | wifi) tail -n 300 "$SD/log/$NAME.log" 2>/dev/null | mask ;;
 	startup) tail -n 300 "$SD/log/startup.log" | mask ;;
