@@ -1,4 +1,4 @@
-# yihack-web v2
+# yihack-web v3
 # Fixed by AI (Claude): the line above tells controlscripts/lighttpd that
 # this configuration is current. Older ones are saved and replaced.
 
@@ -56,7 +56,7 @@ $SERVER["socket"] == ":443" {
 $HTTP["url"] !~ "^/\.well-known/acme-challenge/[A-Za-z0-9_-]+$" {
 	auth.backend = "htdigest"
 	auth.backend.htdigest.userfile = "/system/sdcard/config/lighttpd.user"
-	auth.require = ( "/" => ("method" => "basic", "realm" => "all", "require" => "user=root"))
+	auth.require = ( "/" => ("method" => "basic", "realm" => "all", "require" => "valid-user"))
 }
 
 setenv.add-response-header = (

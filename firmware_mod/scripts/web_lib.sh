@@ -144,6 +144,11 @@ is_text() {
 	[ "$(printf '%s' "$1" | tr -d '\000-\037\177')" = "$1" ]
 }
 
+# user name of the web page
+web_user() {
+	sed -n 's/^\([^#:][^:]*\):all:.*/\1/p' "$CONF/lighttpd.user" 2>/dev/null | head -n 1
+}
+
 # ---- configuration files ---------------------------------------------------
 
 # conf_get <file> <key>

@@ -2,7 +2,7 @@
 # Fixed by AI (Claude): rewritten. Updates the card from GitHub.
 #
 #   autoupdate.sh check      writes the newest version to /tmp/update.latest
-#   autoupdate.sh install    downloads what changed, then restarts the camera
+#   autoupdate.sh install    downloads what changed, then restarts the services
 #
 # The connection is encrypted and checked, and every file is compared with the
 # checksum that GitHub has for it. Nothing on the card changes before all the
@@ -137,8 +137,13 @@ install() {
 		mv -f "$NEW/$path" "$SD/$path" || fail "could not write $path; run the update again"
 	done < /tmp/update.list
 	sync
-	say "Installed $VERSION, restarting"
-	[ -n "$UPDATE_NO_REBOOT" ] || { sleep 3; reboot; }
+	say "Restarting the services"
+	. "$SD/scripts/common_functions.sh"
+	restart_services > /dev/null 2>&1
+	sleep 5
+	MORE=
+	grep -qE ' (run\.sh|bin/busybox|lib/.*|driver.*|scripts/wifi\.sh)$' /tmp/update.list && MORE=". Reboot when it suits you to finish"
+	say "Installed $VERSION$MORE"
 }
 
 case "$1" in

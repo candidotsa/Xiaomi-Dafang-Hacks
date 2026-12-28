@@ -23,7 +23,7 @@ FREE_SD=N/A
 is_uint "$USED" && FREE_SD="$((100 - USED))%"
 
 DEFAULT_PASSWORD=no
-grep -q '^root:all:a6564902a687c445cbd80bab194c42d5' "$CONF/lighttpd.user" 2>/dev/null && DEFAULT_PASSWORD=yes
+grep -q ":all:$(printf '%s' "$(web_user):all:ismart12" | md5sum | cut -c 1-32)" "$CONF/lighttpd.user" 2>/dev/null && DEFAULT_PASSWORD=yes
 
 field() {
 	printf '"%s":"%s",\n' "$1" "$(json_escape "$2")"

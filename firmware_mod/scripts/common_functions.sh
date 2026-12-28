@@ -724,7 +724,18 @@ set_timezone(){
 
 # Reboot the System
 reboot_system() {
-  /sbin/reboot
+  /bin/sh /system/sdcard/scripts/reboot.sh reboot
+}
+
+# Fixed by AI (Claude): starts the services again without restarting the camera
+restart_services() {
+  for i in /system/sdcard/config/autostart/*; do
+	[ -f "$i" ] && /system/sdcard/controlscripts/"${i##*/}" stop
+  done
+  sleep 2
+  for i in /system/sdcard/config/autostart/*; do
+	[ -f "$i" ] && "$i" < /dev/null > /dev/null 2>&1 3>&- &
+  done
 }
 
 # Re-Mount the SD Card

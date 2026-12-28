@@ -5,6 +5,5 @@
 require_same_origin
 json_head
 printf '{"error":"false"}\n'
-sync
-# give the answer time to leave the camera
-(sleep 2; /sbin/reboot) > /dev/null 2>&1 &
+# answers first: the restart waits two seconds
+/bin/sh "$SD/scripts/reboot.sh" reboot

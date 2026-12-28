@@ -34,8 +34,9 @@ run_action() {
 		timelapse_stop) timelapse off ;;
 		snapshot) snapshot ;;
 		remount_sdcard) remount_sdcard ;;
-		reboot) sync; reboot_system ;;
-		shutdown) sync; /sbin/halt ;;
+		reboot) reboot_system ;;
+		shutdown) /bin/sh /system/sdcard/scripts/reboot.sh halt ;;
+		restart_services) restart_services & ;;
 		# names kept from the old page, for automations that send them over MQTT
 		flip-on) /system/sdcard/bin/setconf -k f -v 1 ;;
 		flip-off) /system/sdcard/bin/setconf -k f -v 0 ;;

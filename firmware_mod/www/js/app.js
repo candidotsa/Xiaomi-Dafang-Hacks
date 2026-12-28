@@ -194,7 +194,7 @@ const FORMS = {
 		['LIGHT_SENSOR', 'Light level', [['false', 'Do not publish'], ['hw', 'Light sensor'], ['virtual', 'From the image']]]
 	],
 	network: [
-		['HOSTNAME', 'Camera name', 'text'],
+		['HOSTNAME', 'Hostname (name on the network)', 'text'],
 		['TIMEZONE', 'Time zone', 'timezone'],
 		['NTP_SERVER', 'Time server', 'text'],
 		['WIFI_SSID', 'Wi-Fi network', 'text'],
@@ -360,20 +360,27 @@ function talkControls() {
 
 /* ---------------- pages ---------------- */
 
-function passwords(view) {
-	const passwordForm = (target, title) => {
-		const first = el('input', { type: 'password', autocomplete: 'new-password', minLength: 8, required: true, placeholder: 'New password' });
-		const second = el('input', { type: 'password', autocomplete: 'new-password', minLength: 8, required: true, placeholder: 'Repeat it' });
-		const form = el('form', {}, el('div', { className: 'row' }, first, second), el('button', { className: 'primary', textContent: 'Change' }));
+function passwords(view, user) {
+	const field = (type, more) => el('input', { type, required: true, ...more });
+	const loginForm = (target, title, text, name) => {
+		const user = name === undefined ? null : field('text', { value: name, maxLength: 32, pattern: '[A-Za-z0-9._\\-]+', autocapitalize: 'off', spellcheck: false });
+		const first = field('password', { autocomplete: 'new-password', minLength: 8 });
+		const second = field('password', { autocomplete: 'new-password', minLength: 8 });
+		const form = el('form', {}, user ? line('User name', user) : null, line('New password', first), line('Repeat the password', second),
+			el('div', { className: 'buttons' }, el('button', { className: 'primary', textContent: 'Change' })));
 		form.onsubmit = async event => {
 			event.preventDefault();
 			if (first.value !== second.value) return toast('The passwords are different');
-			if (await run(api('set_password.sh', { target, password: first.value }), 'Password changed')) form.reset();
+			const data = { target, password: first.value };
+			if (user) data.username = user.value;
+			if (!await run(api('set_password.sh', data), target === 'web' ? 'Changed. The browser now asks for the new login' : 'Password changed')) return;
+			first.value = second.value = '';
+			if (target === 'web') setTimeout(() => location.reload(), 2500);
 		};
-		card(view, title, form);
+		card(view, title, el('p', { className: 'note', textContent: text }), form);
 	};
-	passwordForm('web', 'Web password (user root)');
-	passwordForm('ssh', 'SSH password (user root)');
+	loginForm('web', 'Web login', 'For this page and for Home Assistant, where it has to be changed too.', user);
+	loginForm('ssh', 'SSH and FTP password', 'The user name there is always root.');
 }
 
 const PAGES = {
@@ -532,7 +539,7 @@ const PAGES = {
 			web, el('p', { className: 'note', textContent: 'RTSP and MQTT are turned on in their own pages.' }));
 		await settingsForm(view, 'network', 'General',
 			'If the Wi-Fi name or password is wrong, the camera brings its own network (dafang-…) back after about a minute. Changes to Wi-Fi and SSH apply after a restart.');
-		passwords(view);
+		passwords(view, system.WEB_USER || 'root');
 	},
 
 	async update(view) {
@@ -554,14 +561,18 @@ const PAGES = {
 			if (found.latest_fw === found.fw_version) toast('Already the newest version');
 		} });
 		install.onclick = async () => {
-			if (!window.confirm('Install the update? It takes a few minutes and the camera restarts by itself. Your settings are kept.')) return;
+			if (!window.confirm('Install the update? It takes a few minutes. Your settings are kept.')) return;
 			if (!await run(api('fw_upgrade.sh', { action: 'install' }))) return;
 			install.disabled = check.disabled = true;
 			const watch = async () => {
 				if (!versions.isConnected) return;
 				const p = await api('fw_upgrade.sh?get=progress').catch(() => null);
-				versions.textContent = p ? p.status : 'The camera is restarting. Reload this page in two minutes.';
-				if (p && /^(Failed|Already)/.test(p.status)) install.disabled = check.disabled = false;
+				versions.textContent = p ? p.status : 'Restarting the services';
+				if (p && /^Installed/.test(p.status)) {
+					install.hidden = true;
+					versions.textContent += '. Loading the new page…';
+					setTimeout(() => location.reload(), /Reboot/.test(p.status) ? 15000 : 5000);
+				} else if (p && /^(Failed|Already)/.test(p.status)) install.disabled = check.disabled = false;
 				else setTimeout(watch, 3000);
 			};
 			watch();
@@ -584,6 +595,7 @@ const PAGES = {
 			el('div', { className: 'buttons' },
 				actionButton('Reboot', 'reboot', { confirm: 'Reboot the camera?', className: 'danger' }),
 				actionButton('Shut down', 'shutdown', { confirm: 'Shut the camera down? It has to be unplugged to start again.', className: 'danger' }),
+				actionButton('Restart the services', 'restart_services'),
 				actionButton('Remount SD card', 'remount_sdcard')));
 	}
 };

@@ -81,6 +81,7 @@ config_system() {
 	port=$(conf_get "$CONF/rtspserver.conf" PORT)
 	field RTSP_PORT "${port:-8554}"
 	field HOSTNAME "$(hostname)"
+	field WEB_USER "$(web_user)"
 	field TIMEZONE "$(cat "$CONF/timezone.conf" 2>/dev/null)"
 	# the services of yi-hack v4, yes or no
 	. "$SD/scripts/services.sh"
@@ -327,6 +328,12 @@ save_network() {
 		is_chars "$v" 'A-Za-z0-9-' 63 || reject HOSTNAME
 		printf '%s\n' "$v" > "$CONF/hostname.conf"
 		hostname "$v"
+		# <name>.local answers to the new name at once
+		if "$SD/controlscripts/mdns-responder" status 2>/dev/null | grep -q PID; then
+			"$SD/controlscripts/mdns-responder" stop
+			sleep 1
+			"$SD/controlscripts/mdns-responder" start 3>&-
+		fi
 	fi
 	if v=$(param NTP_SERVER) && [ -n "$v" ]; then
 		is_chars "$v" 'A-Za-z0-9.:-' 253 || reject NTP_SERVER
