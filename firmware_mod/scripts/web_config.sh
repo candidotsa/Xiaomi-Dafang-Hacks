@@ -82,6 +82,23 @@ config_system() {
 	field RTSP_PORT "${port:-8554}"
 	field HOSTNAME "$(hostname)"
 	field TIMEZONE "$(cat "$CONF/timezone.conf" 2>/dev/null)"
+	# the services of yi-hack v4, yes or no
+	. "$SD/scripts/services.sh"
+	local n
+	for n in $SERVICES; do field "$n" "$(service_state "$n")"; done
+}
+
+save_system() {
+	local n v
+	. "$SD/scripts/services.sh"
+	for n in $SERVICES; do
+		v=$(param "$n") || continue
+		is_one_of "$v" yes no || reject "$n"
+		# stopping the web server from the web page would lock everyone out
+		[ "$n$v" = HTTPDno ] && json_fail "The web server cannot be turned off from here"
+		[ "$(service_state "$n")" = "$v" ] && [ "$n" = HTTPD ] && continue
+		service_set "$n" "$v"
+	done
 }
 
 # ---- mqtt ------------------------------------------------------------------
@@ -185,7 +202,6 @@ MOTION_PLAIN="region_of_interest motion_sensitivity motion_indicator_color motio
 motion_trigger_led publish_mqtt_message publish_mqtt_snapshot publish_mqtt_video night_mode_event_delay video_duration
 video_use_rtsp save_snapshot max_snapshot_days save_video max_video_days
 ftp_snapshot ftp_video ftp_host ftp_port ftp_username ftp_stills_dir ftp_videos_dir
-dropbox_snapshot dropbox_video dropbox_stills_dir dropbox_videos_dir
 smb_snapshot smb_video smb_share smb_username smb_stills_path smb_videos_path"
 
 config_motion() {
@@ -193,7 +209,6 @@ config_motion() {
 	local f="$CONF/motion.conf"
 	fields "$f" $MOTION_PLAIN
 	secret_field "$f" ftp_password
-	secret_field "$f" dropbox_token
 	secret_field "$f" smb_password
 }
 
@@ -207,7 +222,7 @@ save_motion() {
 	set_choice "$f" motion_detection on off
 	set_choice "$f" motion_tracking on off
 	for k in motion_trigger_led publish_mqtt_message publish_mqtt_snapshot publish_mqtt_video video_use_rtsp \
-		save_snapshot save_video ftp_snapshot ftp_video dropbox_snapshot dropbox_video smb_snapshot smb_video; do
+		save_snapshot save_video ftp_snapshot ftp_video smb_snapshot smb_video; do
 		set_choice "$f" "$k" true false
 	done
 	set_uint "$f" night_mode_event_delay 0 3600
@@ -218,12 +233,12 @@ save_motion() {
 	set_chars "$f" ftp_host 'A-Za-z0-9._:-' 253
 	set_uint "$f" ftp_port 1 65535
 	set_chars "$f" ftp_username 'A-Za-z0-9_.@+-' 64
-	for k in ftp_stills_dir ftp_videos_dir dropbox_stills_dir dropbox_videos_dir smb_stills_path smb_videos_path; do
+	for k in ftp_stills_dir ftp_videos_dir smb_stills_path smb_videos_path; do
 		set_chars "$f" "$k" 'A-Za-z0-9_./-' 128
 	done
 	set_chars "$f" smb_share 'A-Za-z0-9_./-' 128
 	set_chars "$f" smb_username 'A-Za-z0-9_.@-' 64
-	for k in ftp_password smb_password dropbox_token; do
+	for k in ftp_password smb_password; do
 		if v=$(param "$k") && [ -n "$v" ]; then
 			is_chars "$v" 'A-Za-z0-9_.@+=,:/!%^-' 256 || reject "$k"
 		fi
@@ -312,6 +327,10 @@ save_network() {
 	if v=$(param NTP_SERVER) && [ -n "$v" ]; then
 		is_chars "$v" 'A-Za-z0-9.:-' 253 || reject NTP_SERVER
 		printf '%s\n' "$v" > "$CONF/ntp_srv.conf"
+		if "$SD/controlscripts/ntpd" status 2>/dev/null | grep -q PID; then
+			"$SD/controlscripts/ntpd" stop
+			"$SD/controlscripts/ntpd" start 3>&-
+		fi
 	fi
 	if v=$(param TIMEZONE) && [ -n "$v" ]; then
 		is_text "$v" 64 && cut -f 1 "$SD/www/json/timezones.tsv" | grep -qxF -- "$v" || reject TIMEZONE

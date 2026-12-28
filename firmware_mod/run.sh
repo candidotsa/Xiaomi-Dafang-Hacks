@@ -147,8 +147,11 @@ if [ ! -f $CONFIGPATH/ntp_srv.conf ]; then
   cp $CONFIGPATH/ntp_srv.conf.dist $CONFIGPATH/ntp_srv.conf
 fi
 ntp_srv="$(cat "$CONFIGPATH/ntp_srv.conf")"
-timeout 30 sh -c "until ping -c1 \"$ntp_srv\" &>/dev/null; do sleep 3; done";
-/system/sdcard/bin/busybox ntpd -p "$ntp_srv"
+# Fixed by AI (Claude): NTPD can be turned off in the web page
+if [ ! -f $CONFIGPATH/ntpd.disabled ]; then
+  timeout 30 sh -c "until ping -c1 \"$ntp_srv\" &>/dev/null; do sleep 3; done";
+  /system/sdcard/controlscripts/ntpd start
+fi
 
 ## Load audio driver module:
 insmod /system/sdcard/driver/audio.ko
@@ -215,7 +218,7 @@ fi
 ## Telegram and Matrix features. Your own .conf files are not touched.
 SD=/system/sdcard
 rm -rf $SD/www/lib $SD/www/img
-rm -f $SD/www/cgi-bin/*.cgi $SD/www/favicon.ico $SD/www/json/timezone.json
+rm -f $SD/www/cgi-bin/*.cgi $SD/www/cgi-bin/service.sh $SD/www/favicon.ico $SD/www/json/timezone.json
 for f in camera control info live motion net_services sdcard softnight system; do
   rm -f $SD/www/$f.html $SD/www/js/$f.js
 done

@@ -1,4 +1,4 @@
-# Where updates come from (used by autoupdate.sh and the Maintenance page).
+# Where updates come from (used by autoupdate.sh and the Update page).
 # Fixed by AI (Claude).
 UPDATE_REPO="candidotsa/Xiaomi-Dafang-Hacks"
 UPDATE_BRANCH="claude/yihack-cleanup"

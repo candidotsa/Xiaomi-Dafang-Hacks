@@ -62,6 +62,40 @@ function actionButton(text, cmd, options = {}) {
 	});
 }
 
+/* a switch that shows whether something is on; change(on) is called when it is
+ * used and says, as a promise, whether it worked: if not, it goes back */
+function toggle(on, change) {
+	const box = el('input', { type: 'checkbox' });
+	const word = el('span', { className: 'word' });
+	const set = value => {
+		box.checked = value === true;
+		word.textContent = value === true ? 'On' : value === false ? 'Off' : '?';
+	};
+	box.setAttribute('role', 'switch');
+	box.onchange = async () => {
+		const wanted = box.checked;
+		set(wanted);
+		if (!change) return;
+		box.disabled = true;
+		if (!await change(wanted)) set(!wanted);
+		box.disabled = false;
+	};
+	set(on);
+	const node = el('label', { className: 'switch' }, box, el('span', { className: 'slider' }), word);
+	return Object.assign(node, { box, set });
+}
+
+/* one line of a table: name, control and explanation */
+function line(label, control, text) {
+	if (control.box) control.box.setAttribute('aria-label', label);
+	return el('div', { className: 'row' }, el('span', { textContent: label }),
+		el('div', { className: 'value' }, control, text ? el('small', { textContent: text }) : null));
+}
+
+/* services, with the names of yi-hack v4 */
+const service = (system, key, label, text) => line(label, toggle(system[key] === 'yes', async on =>
+	await run(api('set_configs.sh?conf=system', { [key]: on ? 'yes' : 'no' }), label + (on ? ' is on' : ' is off')) !== null), text);
+
 /* ---------------- settings forms ---------------- */
 
 const onOff = [['on', 'On'], ['off', 'Off']];
@@ -87,8 +121,8 @@ const FORMS = {
 		['HWVOLUME', 'Hardware volume (-1 to 120)', 'number'],
 		['SWVOLUME', 'Software volume (-1 to 1000)', 'number'],
 		['FILTER', 'Noise filter (0 to 6)', 'number'],
-		['HIGHPASSFILTER', 'High pass filter', [['ON', 'On'], ['OFF', 'Off'], ['true', 'On (true)'], ['false', 'Off (false)']]],
-		['AECFILTER', 'Echo cancellation', [['ON', 'On'], ['OFF', 'Off'], ['true', 'On (true)'], ['false', 'Off (false)']]],
+		['HIGHPASSFILTER', 'High pass filter', [['ON', 'On'], ['OFF', 'Off']]],
+		['AECFILTER', 'Echo cancellation', [['ON', 'On'], ['OFF', 'Off']]],
 		['TALK', 'Talk from Home Assistant (port 8555)', [['ON', 'On'], ['OFF', 'Off']]],
 		['TALKVOLUME', 'Talk volume (0 to 100)', 'number']
 	],
@@ -118,11 +152,6 @@ const FORMS = {
 		['ftp_password', 'FTP password', 'secret'],
 		['ftp_stills_dir', 'FTP picture folder', 'text'],
 		['ftp_videos_dir', 'FTP video folder', 'text'],
-		['dropbox_snapshot', 'Dropbox: send pictures', yesNo],
-		['dropbox_video', 'Dropbox: send videos', yesNo],
-		['dropbox_token', 'Dropbox token', 'secret'],
-		['dropbox_stills_dir', 'Dropbox picture folder', 'text'],
-		['dropbox_videos_dir', 'Dropbox video folder', 'text'],
 		['smb_snapshot', 'SMB: send pictures', yesNo],
 		['smb_video', 'SMB: send videos', yesNo],
 		['smb_share', 'SMB share', 'text'],
@@ -194,6 +223,15 @@ async function settingsForm(view, name, title, note) {
 	for (const [key, label, type] of FORMS[name]) {
 		let input;
 		let options = Array.isArray(type) ? type : null;
+		if (options && options.length === 2 && /^(On|Yes)$/.test(options[0][1])) {
+			const sw = toggle(/^(on|yes|true)$/i.test(values[key] || ''));
+			const item = { key, input: { get value() { return sw.box.checked ? options[0][0] : options[1][0]; } } };
+			item.initial = item.input.value;
+			inputs.push(item);
+			sw.box.id = name + '-' + key;
+			form.append(line(label, sw));
+			continue;
+		}
 		if (type === 'font') options = await fontOptions(values);
 		if (type === 'timezone') options = await timezoneOptions();
 		const current = values[key] === undefined ? '' : values[key];
@@ -322,23 +360,65 @@ function talkControls() {
 
 /* ---------------- pages ---------------- */
 
+function passwords(view) {
+	const passwordForm = (target, title) => {
+		const first = el('input', { type: 'password', autocomplete: 'new-password', minLength: 8, required: true, placeholder: 'New password' });
+		const second = el('input', { type: 'password', autocomplete: 'new-password', minLength: 8, required: true, placeholder: 'Repeat it' });
+		const form = el('form', {}, el('div', { className: 'row' }, first, second), el('button', { className: 'primary', textContent: 'Change' }));
+		form.onsubmit = async event => {
+			event.preventDefault();
+			if (first.value !== second.value) return toast('The passwords are different');
+			if (await run(api('set_password.sh', { target, password: first.value }), 'Password changed')) form.reset();
+		};
+		card(view, title, form);
+	};
+	passwordForm('web', 'Web password (user root)');
+	passwordForm('ssh', 'SSH password (user root)');
+}
+
 const PAGES = {
 	async status(view) {
-		const s = await run(api('status.json'));
-		if (!s) return;
-		const rows = [['Name', 'hostname'], ['Model', 'model_suffix'], ['Version', 'fw_version'], ['IP address', 'local_ip'],
-			['MAC address', 'mac_addr'], ['Wi-Fi network', 'wlan_essid'], ['Wi-Fi quality (0 to 70)', 'wlan_strength'],
-			['Free space on the card', 'free_sd'], ['Uptime (s)', 'uptime'], ['Load', 'load_avg'],
-			['Free memory (kB)', 'free_memory'], ['Swap, used of total (kB)', 'swap'], ['Time', 'local_time']];
-		card(view, 'Status', ...rows.map(([label, key]) =>
-			el('div', { className: 'row' }, el('span', { textContent: label }), el('span', { textContent: s[key] || '-' }))));
+		const cells = {};
+		const table = (title, rows) => card(view, title, ...rows.map(([label, key]) => {
+			cells[key] = el('span', { textContent: '…' });
+			return line(label, cells[key]);
+		}));
+		const bar = key => {
+			const fill = el('span', {});
+			cells[key] = el('span', { textContent: '…' });
+			cells[key + '_bar'] = fill;
+			return el('div', { className: 'usage' }, el('span', { className: 'bar' }, fill), cells[key]);
+		};
+		card(view, 'Status', line('CPU', bar('cpu')), line('RAM', bar('ram')));
+		table('System', [['Camera Model', 'model'], ['Hostname', 'hostname'], ['Firmware Version', 'fw_version'],
+			['Local Time', 'local_time'], ['Uptime', 'up'], ['Load Average', 'load_avg'], ['Free/Total Memory', 'memory'],
+			['Swap, used of total (kB)', 'swap'], ['Free Space on the Card', 'free_sd']]);
+		table('Network', [['Address', 'local_ip'], ['Netmask', 'netmask'], ['Gateway', 'gateway'], ['MAC', 'mac_addr'],
+			['WiFi ESSID', 'wlan_essid'], ['WiFi Quality (0 to 70)', 'wlan_strength']]);
+		const update = async () => {
+			const s = await api('status.json').catch(() => null);
+			if (!view.isConnected) return;
+			if (s) {
+				const seconds = Math.round(Number(s.uptime));
+				s.up = Math.floor(seconds / 86400) + ' d ' + new Date(seconds % 86400 * 1000).toISOString().slice(11, 19);
+				s.memory = s.free_memory + '/' + s.total_memory + ' kB';
+				s.model = (s.model_suffix || '').replace(/_/g, ' ');
+				s.cpu = s.cpu_usage + ' %';
+				s.ram = s.memory_usage + ' %';
+				for (const [key, cell] of Object.entries(cells)) if (!key.endsWith('_bar')) cell.textContent = s[key] || '-';
+				cells.cpu_bar.style.width = Number(s.cpu_usage) + '%';
+				cells.ram_bar.style.width = Number(s.memory_usage) + '%';
+			}
+			setTimeout(update, 5000);
+		};
+		await update();
 	},
 
 	async live(view) {
 		/* Fixed by AI (Claude): pictures one after the other; the full video is in the RTSP stream */
 		const image = el('img', { className: 'live', alt: 'Camera picture' });
 		const trouble = el('p', { className: 'note', hidden: true,
-			textContent: 'No picture from the camera. Check that "rtsp" is running in Services.' });
+			textContent: 'No picture from the camera. Check that RTSP is on.' });
 		const next = () => {
 			if (image.isConnected) image.src = 'cgi-bin/snapshot.sh?t=' + Date.now();
 		};
@@ -357,19 +437,40 @@ const PAGES = {
 			el('div', { className: 'buttons' }, ...presets.map((name, num) => el('button', { type: 'button',
 				textContent: 'Go ' + name, onclick: () => run(api('preset.sh?action=go_preset&num=' + num), 'Done') }))),
 			el('div', { className: 'buttons' }, ...presets.map((name, num) => el('button', { type: 'button',
-				textContent: 'Save ' + name, onclick: () => run(api('preset.sh', { action: 'set_preset', num }), 'Position saved') }))));
+				textContent: 'Save ' + name, onclick: () => run(api('preset.sh', { action: 'set_preset', num }), 'Position saved') }))),
+			el('div', { className: 'buttons' }, actionButton('Calibrate motors', 'motor_calibrate')));
 
-		const pair = (label, on, off) => el('div', { className: 'row' }, el('span', { textContent: label }),
-			el('span', { className: 'buttons' }, actionButton('On', on), actionButton('Off', off)));
-		card(view, 'Controls',
-			pair('Night mode', 'night_mode_on', 'night_mode_off'),
-			pair('Automatic night mode', 'auto_night_mode_start', 'auto_night_mode_stop'),
-			pair('Motion detection', 'motion_detection_on', 'motion_detection_off'),
-			pair('Recording', 'recording_start', 'recording_stop'),
-			pair('IR LEDs', 'ir_led_on', 'ir_led_off'),
-			pair('IR filter', 'ir_cut_on', 'ir_cut_off'),
-			pair('Blue LED', 'blue_led_on', 'blue_led_off'),
-			pair('Yellow LED', 'yellow_led_on', 'yellow_led_off'));
+		const controls = [['motion_detection', 'Motion detection', 'motion_detection_on', 'motion_detection_off'],
+			['recording', 'Recording', 'recording_start', 'recording_stop'],
+			['auto_night_mode', 'Automatic night mode', 'auto_night_mode_start', 'auto_night_mode_stop'],
+			['night_mode', 'Night mode', 'night_mode_on', 'night_mode_off'],
+			['ir_led', 'IR LEDs', 'ir_led_on', 'ir_led_off'],
+			['ir_cut', 'IR filter', 'ir_cut_on', 'ir_cut_off'],
+			['blue_led', 'Blue LED', 'blue_led_on', 'blue_led_off'],
+			['yellow_led', 'Yellow LED', 'yellow_led_on', 'yellow_led_off']];
+		const switches = {};
+		let busy = 0;
+		const refresh = async () => {
+			const state = await api('state.sh').catch(() => null);
+			/* not while a switch is being used: the answer would be the old state */
+			if (state && !busy) for (const [key] of controls) switches[key].set({ on: true, off: false }[state[key]]);
+		};
+		card(view, 'Controls', ...controls.map(([key, label, on, off]) => {
+			switches[key] = toggle(undefined, async wanted => {
+				busy++;
+				const done = await run(api('action.sh', { cmd: wanted ? on : off }));
+				busy--;
+				/* one can change another: night mode also moves the IR LEDs and filter */
+				if (done) setTimeout(refresh, 800);
+				return done !== null;
+			});
+			return line(label, switches[key]);
+		}));
+		const watch = async () => {
+			await refresh();
+			setTimeout(() => { if (view.isConnected) watch(); }, 10000);
+		};
+		watch();
 	},
 
 	async events(view) {
@@ -394,50 +495,47 @@ const PAGES = {
 		card(view, null, player, list);
 	},
 
-	video: view => settingsForm(view, 'video', 'Video and audio', 'Saving restarts the video stream.'),
+	async rtsp(view) {
+		const [system, links] = await Promise.all([run(api('get_configs.sh?conf=system')), api('links.sh').catch(() => ({}))]);
+		if (!system) return;
+		card(view, 'RTSP', el('p', { className: 'note', textContent: 'The video for Home Assistant, Synology, Shinobi, ZoneMinder and others. Live and motion detection need it too.' }),
+			service(system, 'RTSP', 'Enabled', 'Enable or disable the RTSP service.'),
+			line('URL', el('span', { textContent: links.high_res_stream || '-' })));
+		await settingsForm(view, 'video', 'Video and audio', 'Saving restarts the video stream.');
+	},
 	motion: view => settingsForm(view, 'motion', 'Motion'),
 	async image(view) {
 		await settingsForm(view, 'osd', 'Text on the image');
 		await settingsForm(view, 'night', 'Night mode');
 		await settingsForm(view, 'timelapse', 'Timelapse');
-		card(view, null, el('div', { className: 'buttons' }, actionButton('Start timelapse', 'timelapse_start'),
-			actionButton('Stop timelapse', 'timelapse_stop')));
+		const state = await api('state.sh').catch(() => ({}));
+		card(view, 'Timelapse recording', line('Timelapse', toggle({ on: true, off: false }[state.timelapse], async on =>
+			await run(api('action.sh', { cmd: on ? 'timelapse_start' : 'timelapse_stop' })) !== null)));
 	},
-	mqtt: view => settingsForm(view, 'mqtt', 'MQTT'),
-	network: view => settingsForm(view, 'network', 'Network and time',
-		'If the Wi-Fi name or password is wrong, the camera brings its own network (dafang-…) back after about a minute. Changes to Wi-Fi and SSH apply after a restart.'),
-
-	async services(view) {
-		const data = await run(api('service.sh'));
-		if (!data) return;
-		const change = async (name, action) => {
-			if (await run(api('service.sh', { name, action }), 'Done')) render();
-		};
-		card(view, 'Services', ...data.services.map(s => el('div', { className: 'row' },
-			el('span', { textContent: s.name + (s.running === 'yes' ? ' (running)' : '') }),
-			el('span', { className: 'buttons' },
-				el('button', { type: 'button', textContent: 'Start', onclick: () => change(s.name, 'start') }),
-				s.name === 'lighttpd' ? null : el('button', { type: 'button', textContent: 'Stop', onclick: () => change(s.name, 'stop') }),
-				s.name === 'lighttpd' && s.autostart === 'yes' ? null : el('button', { type: 'button',
-					textContent: s.autostart === 'yes' ? 'Autostart: on' : 'Autostart: off',
-					onclick: () => change(s.name, s.autostart === 'yes' ? 'disable' : 'enable') })))));
+	async mqtt(view) {
+		const system = await run(api('get_configs.sh?conf=system'));
+		if (!system) return;
+		card(view, 'MQTT', service(system, 'MQTT', 'Enabled', 'Send motion and states to the broker below, and take commands from it.'));
+		await settingsForm(view, 'mqtt', 'Broker');
 	},
 
-	async maintenance(view) {
-		const passwordForm = (target, title) => {
-			const first = el('input', { type: 'password', autocomplete: 'new-password', minLength: 8, required: true, placeholder: 'New password' });
-			const second = el('input', { type: 'password', autocomplete: 'new-password', minLength: 8, required: true, placeholder: 'Repeat it' });
-			const form = el('form', {}, el('div', { className: 'row' }, first, second), el('button', { className: 'primary', textContent: 'Change' }));
-			form.onsubmit = async event => {
-				event.preventDefault();
-				if (first.value !== second.value) return toast('The passwords are different');
-				if (await run(api('set_password.sh', { target, password: first.value }), 'Password changed')) form.reset();
-			};
-			card(view, title, form);
-		};
-		passwordForm('web', 'Web password (user root)');
-		passwordForm('ssh', 'SSH password (user root)');
+	async configurations(view) {
+		const system = await run(api('get_configs.sh?conf=system'));
+		if (!system) return;
+		const web = service(system, 'HTTPD', 'HTTPD', 'The web server. It stays on, because this page needs it.');
+		web.querySelector('input').disabled = true;
+		card(view, 'Services', el('p', { className: 'note', textContent: 'A change takes effect at once and is kept after a restart.' }),
+			service(system, 'SSHD', 'SSH', 'Enable or disable the SSH server.'),
+			service(system, 'FTPD', 'FTP', 'Enable or disable the FTP server. FTP is not encrypted.'),
+			service(system, 'TELNETD', 'Telnet', 'WARNING: Telnet is NOT a secure protocol and should be avoided. Enable it only if it is really necessary.'),
+			service(system, 'NTPD', 'NTPD', 'Keeps the time right. Recordings, HTTPS and updates need it.'),
+			web, el('p', { className: 'note', textContent: 'RTSP and MQTT are turned on in their own pages.' }));
+		await settingsForm(view, 'network', 'General',
+			'If the Wi-Fi name or password is wrong, the camera brings its own network (dafang-…) back after about a minute. Changes to Wi-Fi and SSH apply after a restart.');
+		passwords(view);
+	},
 
+	async update(view) {
 		const info = await run(api('fw_upgrade.sh?get=info'));
 		const versions = el('p', { className: 'note' });
 		const install = el('button', { type: 'button', className: 'primary', textContent: 'Install the update', hidden: true });
@@ -469,7 +567,9 @@ const PAGES = {
 			watch();
 		};
 		card(view, 'Update', versions, el('div', { className: 'buttons' }, check, install));
+	},
 
+	async logs(view) {
 		const output = el('pre', {});
 		const names = ['system', 'startup', 'kernel', 'android', 'rtsp', 'processes', 'mounts'];
 		card(view, 'Logs', el('div', { className: 'buttons' }, ...names.map(name => el('button', { type: 'button', textContent: name,
@@ -477,35 +577,42 @@ const PAGES = {
 				const response = await fetch('cgi-bin/logs.sh?name=' + name, { cache: 'no-store' });
 				output.textContent = await response.text();
 			} }))), output);
+	},
 
-		card(view, 'Camera', el('div', { className: 'buttons' },
-			actionButton('Calibrate motors', 'motor_calibrate'),
-			actionButton('Remount SD card', 'remount_sdcard'),
-			actionButton('Restart', 'reboot', { confirm: 'Restart the camera?', className: 'danger' }),
-			actionButton('Shut down', 'shutdown', { confirm: 'Shut the camera down? It has to be unplugged to start again.', className: 'danger' })));
+	async reboot(view) {
+		card(view, 'Reboot', el('p', { className: 'note', textContent: 'The camera takes about a minute to come back.' }),
+			el('div', { className: 'buttons' },
+				actionButton('Reboot', 'reboot', { confirm: 'Reboot the camera?', className: 'danger' }),
+				actionButton('Shut down', 'shutdown', { confirm: 'Shut the camera down? It has to be unplugged to start again.', className: 'danger' }),
+				actionButton('Remount SD card', 'remount_sdcard')));
 	}
 };
 
-const TITLES = { status: 'Status', live: 'Live', events: 'Events', video: 'Video', motion: 'Motion', image: 'Image',
-	mqtt: 'MQTT', network: 'Network', services: 'Services', maintenance: 'Maintenance' };
+const TITLES = { status: 'Status', live: 'Live', events: 'Events', configurations: 'Configurations', mqtt: 'MQTT', rtsp: 'RTSP',
+	motion: 'Motion', image: 'Image', update: 'Update', logs: 'Logs', reboot: 'Reboot' };
+/* addresses of the pages before 2.3.0 */
+const MOVED = { video: 'rtsp', network: 'configurations', services: 'configurations', maintenance: 'update' };
 
 const nav = document.getElementById('nav');
 nav.append(...Object.entries(TITLES).map(([id, text]) => el('a', { href: '#' + id, textContent: text })));
 
 async function render() {
-	const id = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'status';
+	const asked = location.hash.slice(1);
+	const id = PAGES[MOVED[asked] || asked] ? MOVED[asked] || asked : 'status';
+	document.body.classList.remove('menu');
 	nav.querySelectorAll('a').forEach(a => a.classList.toggle('active', a.hash === '#' + id));
 	const view = el('div', {});
 	page.replaceChildren(view);
 	await PAGES[id](view);
 }
 
+document.getElementById('menu').onclick = () => document.body.classList.toggle('menu');
 document.getElementById('theme').onclick = () => {
 	const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
 	document.documentElement.dataset.theme = theme;
 	try { localStorage.setItem('theme', theme); } catch (error) { /* private window */ }
 };
-try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark'; } catch (error) { /* private window */ }
+try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light'; } catch (error) { /* private window */ }
 
 window.addEventListener('hashchange', render);
 api('status.json').then(s => {

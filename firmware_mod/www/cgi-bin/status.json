@@ -29,6 +29,22 @@ field() {
 	printf '"%s":"%s",\n' "$1" "$(json_escape "$2")"
 }
 
+# Processor use in %, since the last time this was asked (since the start of the
+# camera the first time). Asked again within half a second: the same answer.
+cpu_usage() {
+	awk -v file=/tmp/cpu.sample '
+		BEGIN { getline last < file; close(file); split(last, l, " ") }
+		/^cpu / {
+			for (i = 2; i <= 9; i++) all += $i
+			idle = $5 + $6
+			if (all - l[1] < 50 && l[1] != "") { print l[3]; exit }
+			p = int(100 - 100 * (idle - l[2]) / (all - l[1]) + 0.5)
+			print all, idle, p > file
+			print p
+			exit
+		}' /proc/stat
+}
+
 json_head
 printf '{\n'
 # "sonoff-hack" selects the set of entities that this hardware can really drive
@@ -44,7 +60,12 @@ field local_time "$(date)"
 field uptime "$(cut -d ' ' -f 1 /proc/uptime)"
 field load_avg "$(cut -d ' ' -f 1-3 /proc/loadavg)"
 field total_memory "$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)"
-field free_memory "$(awk '/^MemFree:/ { print $2 }' /proc/meminfo)"
+# free_memory counts buffers and cache as free, as yi-hack v4 does
+field free_memory "$(awk '/^(MemFree|Buffers|Cached):/ { n += $2 } END { print n }' /proc/meminfo)"
+field memory_usage "$(awk '/^MemTotal:/ { t = $2 } /^(MemFree|Buffers|Cached):/ { n += $2 } END { printf "%d", t ? (t - n) * 100 / t : 0 }' /proc/meminfo)"
+field cpu_usage "$(cpu_usage)"
+field netmask "$(ifconfig "$IFACE" 2>/dev/null | sed -n 's/.*Mask:\([0-9.]*\).*/\1/p')"
+field gateway "$(route -n 2>/dev/null | awk '$1 == "0.0.0.0" { print $2; exit }')"
 field swap "$(awk '/^SwapTotal:/ { t = $2 } /^SwapFree:/ { f = $2 } END { print t - f " / " t + 0 }' /proc/meminfo)"
 field wlan_essid "$(iwconfig "$IFACE" 2>/dev/null | sed -n 's/.*ESSID:"\(.*\)".*/\1/p')"
 field wlan_strength "${QUALITY:-0}"

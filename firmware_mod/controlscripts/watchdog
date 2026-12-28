@@ -4,7 +4,7 @@
 # alone.
 PIDFILE="/run/watchdog.pid"
 SD=/system/sdcard
-WATCHED="rtsp lighttpd dropbear mqtt-control mqtt-status auto-night-detection"
+WATCHED="rtsp lighttpd dropbear mqtt-control mqtt-status auto-night-detection ntpd"
 
 status()
 {

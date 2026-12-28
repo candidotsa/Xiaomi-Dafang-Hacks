@@ -1,0 +1,43 @@
+#!/bin/sh
+# Fixed by AI (Claude): the clock service, started by run.sh unless
+# config/ntpd.disabled exists.
+PIDFILE="/run/ntpd.pid"
+CONFIG=/system/sdcard/config/ntp_srv.conf
+
+status()
+{
+  pid="$(cat "$PIDFILE" 2>/dev/null)"
+  if [ "$pid" ]; then
+	kill -0 "$pid" 2>/dev/null && echo "PID: $pid" || return 1
+  fi
+}
+
+start()
+{
+  if [ "$(status)" != "" ]; then
+	echo "ntpd is already running"
+  else
+	[ -f "$CONFIG" ] || cp "$CONFIG.dist" "$CONFIG"
+	echo "Starting ntpd"
+	/system/sdcard/bin/busybox ntpd -n -p "$(cat "$CONFIG")" > /dev/null 2>&1 < /dev/null &
+	echo "$!" > "$PIDFILE"
+  fi
+}
+
+stop()
+{
+  pid="$(cat "$PIDFILE" 2>/dev/null)"
+  if [ "$pid" ]; then
+	kill "$pid"
+	rm "$PIDFILE" 1> /dev/null 2>&1
+  fi
+}
+
+if [ $# -eq 0 ]; then
+  start
+else
+  case $1 in start|stop|status)
+	$1
+	;;
+  esac
+fi

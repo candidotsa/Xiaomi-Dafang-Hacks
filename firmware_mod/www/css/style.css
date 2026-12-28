@@ -1,17 +1,46 @@
-:root { --bg: #f5f6f7; --card: #fff; --text: #1c1f23; --muted: #667; --line: #d5d9de; --accent: #0a7aa6; --danger: #b3261e; }
-[data-theme="dark"] { --bg: #121417; --card: #1b1e23; --text: #e6e8eb; --muted: #9aa0a8; --line: #2e333a; --accent: #3bb4e0; --danger: #f2736a; }
+:root { --on: #2e8b57; --off: #c3c8ce; --bg: #f5f6f7; --card: #fff; --text: #1c1f23; --muted: #667; --line: #d5d9de; --accent: #0a7aa6; --danger: #b3261e; }
+[data-theme="dark"] { --on: #3fa56c; --off: #434a53; --bg: #121417; --card: #1b1e23; --text: #e6e8eb; --muted: #9aa0a8; --line: #2e333a; --accent: #3bb4e0; --danger: #f2736a; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
-header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
-nav a { padding: 5px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; }
-nav a.active { color: var(--accent); background: var(--bg); }
+header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+#title { padding: 13px 14px 13px 0; font-size: 17px; }
+nav { display: flex; flex: 1; }
+nav a { padding: 13px 11px; color: var(--muted); text-decoration: none; }
+nav a:hover { background: var(--bg); }
+nav a.active { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+nav a:last-child { margin-left: auto; }
+#menu { display: none; }
+@media (max-width: 960px) {
+	header { flex-wrap: wrap; }
+	#title { flex: 1; }
+	#menu { display: block; }
+	nav { display: none; order: 9; flex: 1 0 100%; flex-direction: column; padding-bottom: 8px; }
+	.menu nav { display: flex; }
+	nav a:last-child { margin-left: 0; }
+	nav a.active { box-shadow: inset 2px 0 var(--accent); }
+}
 a { color: var(--accent); }
 main { max-width: 760px; margin: 0 auto; padding: 16px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
 h2 { font-size: 16px; margin: 0 0 10px; }
-.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 5px 0; flex-wrap: wrap; }
-.row > label, .row > span:first-child { color: var(--muted); }
+.row { display: flex; align-items: center; gap: 4px 16px; padding: 9px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+h2 + .row, form > .row:first-child { border-top: 0; }
+.row > label:first-child, .row > span:first-child { color: var(--muted); flex: 0 0 35%; min-width: 150px; }
+.value { flex: 1; min-width: 200px; overflow-wrap: anywhere; }
+.value small { display: block; color: var(--muted); margin-top: 3px; }
+/* switches: the look says on or off, and so does the word */
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.slider { width: 42px; height: 22px; border-radius: 11px; background: var(--off); position: relative; transition: background .15s; }
+.slider::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.switch input:checked + .slider { background: var(--on); }
+.switch input:checked + .slider::after { left: 23px; }
+.switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:disabled ~ * { opacity: .55; }
+.word { min-width: 26px; font-weight: 600; }
+.usage { display: flex; align-items: center; gap: 10px; }
+.bar { flex: 1; max-width: 300px; height: 10px; border-radius: 5px; background: var(--off); overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
 input, select, textarea, button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; }
 input, select { width: 280px; max-width: 100%; }
 textarea { width: 100%; min-height: 80px; font-family: monospace; font-size: 12px; }

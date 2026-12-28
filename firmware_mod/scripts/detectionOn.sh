@@ -57,18 +57,6 @@ send_snapshot() {
 		) &
 	fi
 
-	# Save Dropbox snapshot
-	if [ "$dropbox_snapshot" = true ]; then
-		(
-		debug_msg "Sending Dropbox snapshot to $dropbox_stills_dir/$filename.jpg"
-		/system/sdcard/bin/curl -X POST "$dropbox_url" \
-			--header "Authorization: Bearer $dropbox_token" \
-			--header "Dropbox-API-Arg: {\"path\": \"$dropbox_stills_dir/$filename.jpg\"}" \
-			--header "Content-Type: application/octet-stream" \
-			--data-binary @"$snapshot_tempfile"
-		) &
-	fi
-
 	# Save a snapshot
 	if [ "$save_snapshot" = true ] ; then
 		(
@@ -192,7 +180,6 @@ send_snapshot &
 # Then, record video (if necessary)
 if [ "$save_video" = true ] ||
    [ "$smb_video" = true ] ||
-   [ "$dropbox_video" = true ] ||
    [ "$publish_mqtt_video" = true ]
 then
 	record_video
@@ -267,18 +254,6 @@ if [ "$ftp_video" = true ]; then
 	# File descriptor 5 is inherited across fork to preserve lock,
 	# so we can close it here.
 	exec 5>&-
-	) &
-fi
-
-# Save Dropbox video
-if [ "$dropbox_video" = true ]; then
-	(
-	debug_msg "Saving Dropbox snapshot to $dropbox_videos_dir/$filename.mp4"
-	/system/sdcard/bin/curl -X POST "$dropbox_url" \
-		--header "Authorization: Bearer $dropbox_token" \
-		--header "Dropbox-API-Arg: {\"path\": \"$dropbox_videos_dir/$filename.mp4\"}" \
-		--header "Content-Type: application/octet-stream" \
-		--data-binary @"$video_tempfile"
 	) &
 fi
 
