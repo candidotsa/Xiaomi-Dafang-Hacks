@@ -24,7 +24,7 @@
   else
    VER="Need upgrade to have VERSION file"
   fi
-  # Corrigido por IA (Claude): a function, so that a password with spaces works
+  # Fixed by AI (Claude): a function, so that a password with spaces works
   publish() {
    /system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "$@"
   }
@@ -36,7 +36,7 @@
   # Motion detection on/off switch
   publish "$AUTODISCOVERY_PREFIX/switch/$DEVICE_NAME/motion_detection/config" ${MOSQUITTOPUBOPTS} ${MOSQUITTOOPTS} -r -m "{\"name\": \"Motion Detection\", \"unique_id\": \"$MAC_SIMPLE-motion-detection\", $DEVICE_INFO, \"icon\": \"mdi:motion-sensor\", \"state_topic\": \"$TOPIC/motion/detection\", \"command_topic\": \"$TOPIC/motion/detection/set\"}"
 
-  # Corrigido por IA (Claude): the email and Telegram switches no longer exist.
+  # Fixed by AI (Claude): the email and Telegram switches no longer exist.
   # An empty retained message makes Home Assistant remove them.
   publish "$AUTODISCOVERY_PREFIX/switch/$DEVICE_NAME/motion_send_mail/config" ${MOSQUITTOOPTS} -r -n
   publish "$AUTODISCOVERY_PREFIX/switch/$DEVICE_NAME/motion_send_telegram/config" ${MOSQUITTOOPTS} -r -n

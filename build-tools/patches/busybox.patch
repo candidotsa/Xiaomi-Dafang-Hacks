@@ -6,7 +6,7 @@ index 3a79fd2..5c4de97 100644
  #include "libiproute/ip_common.h"
  #include "libiproute/rt_names.h"
  #include <linux/pkt_sched.h> /* for the TC_H_* macros */
-+/* Corrigido por IA (Claude): newer kernel headers dropped CBQ, the camera's
++/* Fixed by AI (Claude): newer kernel headers dropped CBQ, the camera's
 + * kernel (3.10) still has it, so the definitions are kept here */
 +#ifndef TC_CBQ_MAXPRIO
 +# define TC_CBQ_MAXPRIO 8
@@ -44,7 +44,7 @@ index 2255dee..248e773 100755
  END_GROUP="-Wl,--end-group"
  INFO_OPTS() {
 -	echo "-Wl,--warn-common -Wl,-Map,$EXE.map -Wl,--verbose"
-+	echo "" # zig linker (Corrigido por IA)
++	echo "" # zig linker (Fixed by AI)
  }
  
  # gold may not support --sort-common (yet)

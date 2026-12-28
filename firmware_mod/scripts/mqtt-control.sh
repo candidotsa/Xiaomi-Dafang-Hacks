@@ -5,7 +5,7 @@
 . /system/sdcard/scripts/camera_control.sh
 . /system/sdcard/scripts/mqtt_yi.sh
 
-# Corrigido por IA (Claude): numbers received over MQTT are checked before use
+# Fixed by AI (Claude): numbers received over MQTT are checked before use
 is_number() {
   case "$1" in ''|*[!0-9]*) return 1 ;; esac
   [ "${#1}" -le 5 ]
@@ -26,7 +26,7 @@ while true; do
 		break 2
 		;;
 	*)
-		# Corrigido por IA (Claude): any other error also waits, instead of
+		# Fixed by AI (Claude): any other error also waits, instead of
 		# retrying in a tight loop (a name that does not resolve, for example)
 		logger "MQTT: cannot connect to $HOST at $PORT, retry in 60s"
 		sleep 60
@@ -34,7 +34,7 @@ while true; do
   esac
 done
 
-# Corrigido por IA (Claude): "online" is published again every minute, because
+# Fixed by AI (Claude): "online" is published again every minute, because
 # the broker publishes the will ("offline") when the connection drops and
 # mosquitto_sub reconnects without saying anything.
 ( while kill -0 $$ 2> /dev/null; do yi_publish status online; sleep 60; done ) &
@@ -73,7 +73,7 @@ while true; do
 	  AUDIOFILE=$(echo "$line" | awk '{print $2}')
 	  VOLUME=$(echo "$line" | awk '{print $3}')
 	  VOLUME=${VOLUME:-50}
-	  # Corrigido por IA (Claude): only files inside media/
+	  # Fixed by AI (Claude): only files inside media/
 	  case "$AUDIOFILE" in
 		/*|*..*) logger "MQTT: audio file refused" ;;
 		*)
@@ -454,7 +454,7 @@ while true; do
 
 	"${TOPIC}/set "*)
 	  COMMAND=$(echo "$line" | awk '{print $2}')
-	  # Corrigido por IA (Claude): only the actions listed in camera_control.sh
+	  # Fixed by AI (Claude): only the actions listed in camera_control.sh
 	  if run_action "$COMMAND" > /dev/null 2>&1 < /dev/null; then
 		/system/sdcard/bin/mosquitto_pub.bin -h "$HOST" -p "$PORT" -u "$USER" -P "$PASS" -t "${TOPIC}/${COMMAND}" ${MOSQUITTOOPTS} -m "OK"
 	  else

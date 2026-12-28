@@ -1,7 +1,7 @@
 #!/bin/sh
 # POST set_password.sh with password=&target=web|ssh
 # The password is never written to a log or sent back.
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 
 require_post

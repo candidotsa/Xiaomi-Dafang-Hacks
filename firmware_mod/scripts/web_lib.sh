@@ -1,5 +1,5 @@
 #!/bin/sh
-# Corrigido por IA (Claude): shared helpers for the web API (www/cgi-bin).
+# Fixed by AI (Claude): shared helpers for the web API (www/cgi-bin).
 # Nothing that comes from a request is passed to eval or used unquoted.
 # Sourced, never executed. Lives outside www so it cannot be requested.
 

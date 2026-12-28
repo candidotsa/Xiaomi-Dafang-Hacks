@@ -1,7 +1,7 @@
 #!/bin/sh
 # POST set_configs.sh?conf=video|motion|osd|network|timelapse|night|mqtt
 # Only the fields that are sent are changed; each one is validated first.
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 . "$SD/scripts/common_functions.sh"
 . "$SD/scripts/camera_control.sh"

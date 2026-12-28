@@ -2,7 +2,7 @@
 # GET  fw_upgrade.sh?get=info       installed and newest version
 # GET  fw_upgrade.sh?get=progress   what a running update is doing
 # POST fw_upgrade.sh with action=check|install
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 
 VERSION=$(cat "$SD/www/version" 2>/dev/null)

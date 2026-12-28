@@ -7,7 +7,7 @@ index 23ee2f3..42e7711 100644
  		if(PCRE2_FOUND)
  			set(PCRE_LDFLAGS "${PCRE2_LDFLAGS}")
 -			set(PCRE_CFLAGS "${PCRE2_CFLAGS}")
-+			string(REPLACE ";" " " PCRE_CFLAGS "${PCRE2_CFLAGS}") # Corrigido por IA
++			string(REPLACE ";" " " PCRE_CFLAGS "${PCRE2_CFLAGS}") # Fixed by AI
  		else()
  			## if we have pcre2-config, use it
  			xconfig(pcre2-config PCRE_LDFLAGS PCRE_CFLAGS)
@@ -15,7 +15,7 @@ index 23ee2f3..42e7711 100644
  if(BUILD_STATIC)
    set(BUILTIN_MODS ${BUILTIN_MODS}
      mod_accesslog.c
-+    mod_openssl.c # static build (Corrigido por IA)
++    mod_openssl.c # static build (Fixed by AI)
      mod_ajp13.c
      mod_auth.c mod_auth_api.c
      mod_authn_file.c
@@ -28,7 +28,7 @@ index 90d34f2..f48b321 100644
  
    #if OPENSSL_VERSION_NUMBER < 0x40000000L \
 -   && OPENSSL_VERSION_NUMBER != 0x30500000L \
-+   && (OPENSSL_VERSION_NUMBER & 0xfff00000L) != 0x30500000L /* any 3.5.x, not only 3.5.0 (Corrigido por IA) */ \
++   && (OPENSSL_VERSION_NUMBER & 0xfff00000L) != 0x30500000L /* any 3.5.x, not only 3.5.0 (Fixed by AI) */ \
     && !defined(BORINGSSL_API_VERSION) \
     && !defined(LIBRESSL_VERSION_NUMBER)
    if (log_epoch_secs >= 1792728000) /* 23 Oct 2026 */
@@ -38,7 +38,7 @@ index 0000000..04dd631
 --- /dev/null
 +++ b/src/plugin-static.h
 @@ -0,0 +1,15 @@
-+/* Corrigido por IA (Claude): the modules used by config/lighttpd.conf.dist */
++/* Fixed by AI (Claude): the modules used by config/lighttpd.conf.dist */
 +PLUGIN_INIT(mod_rewrite)
 +PLUGIN_INIT(mod_redirect)
 +PLUGIN_INIT(mod_access)

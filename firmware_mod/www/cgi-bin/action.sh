@@ -1,6 +1,6 @@
 #!/bin/sh
 # POST action.sh with cmd=<name>; names are listed in scripts/camera_control.sh
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 . "$SD/scripts/common_functions.sh"
 . "$SD/scripts/camera_control.sh"

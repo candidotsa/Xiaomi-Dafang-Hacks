@@ -1,6 +1,6 @@
 #!/bin/sh
 # GET logs.sh?name=system|startup|kernel|android|rtsp|processes|mounts
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 
 read_request

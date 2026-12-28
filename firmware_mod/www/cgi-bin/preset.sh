@@ -2,7 +2,7 @@
 # GET preset.sh?action=go_preset&num=0..4
 # GET preset.sh?action=get_presets
 # POST preset.sh with action=set_preset&num=0..4 (saves the current position)
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 . "$SD/scripts/common_functions.sh"
 

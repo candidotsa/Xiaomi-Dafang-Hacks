@@ -1,6 +1,6 @@
 #!/bin/sh
 # GET eventsfile.sh?dirname=YYYY/MM/DD[/HH]
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 
 read_request

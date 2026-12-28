@@ -1,6 +1,6 @@
 #!/bin/sh
 # GET get_configs.sh?conf=system|mqtt|video|motion|osd|network|timelapse|night
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 . "$SD/scripts/common_functions.sh"
 . "$SD/scripts/web_config.sh"

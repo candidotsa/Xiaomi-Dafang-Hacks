@@ -1,4 +1,4 @@
-/* Corrigido por IA (Claude): same paths as the program that was on the camera */
+/* Fixed by AI (Claude): same paths as the program that was on the camera */
 #define DEFAULT_PATH "/usr/bin:/bin:/system/bin:/system/sdcard/bin/"
 #define DEFAULT_ROOT_PATH "/usr/bin:/bin:/system/bin:/system/sdcard/bin/"
 #define RSA_PRIV_FILENAME "/system/sdcard/config/dropbear_rsa_host_key"

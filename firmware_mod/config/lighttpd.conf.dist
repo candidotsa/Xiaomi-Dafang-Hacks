@@ -1,5 +1,5 @@
 # yihack-web v2
-# Corrigido por IA (Claude): the line above tells controlscripts/lighttpd that
+# Fixed by AI (Claude): the line above tells controlscripts/lighttpd that
 # this configuration is current. Older ones are saved and replaced.
 
 server.document-root = "/system/sdcard/www"
@@ -48,7 +48,7 @@ $HTTP["url"] =~ "^/cgi-bin/" {
 $SERVER["socket"] == ":443" {
 	ssl.engine = "enable"
 	ssl.pemfile = "/system/sdcard/config/lighttpd.pem"
-	# Corrigido por IA (Claude): TLS 1.2 stays allowed, for older devices
+	# Fixed by AI (Claude): TLS 1.2 stays allowed, for older devices
 	ssl.openssl.ssl-conf-cmd = ("MinProtocol" => "TLSv1.2")
 }
 

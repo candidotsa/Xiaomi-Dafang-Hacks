@@ -177,7 +177,7 @@ ir_cut(){
 # Calibrate and control the motor
 # use like: motor up 100
 motor(){
-  # Corrigido por IA (Claude): reading the position must not restart onvif_srvd,
+  # Fixed by AI (Claude): reading the position must not restart onvif_srvd,
   # and its messages must not end up in the value published over MQTT.
   ov="OFF"
   [ "$1" != "status" ] && ov=$(onvif_srvd status)

@@ -31,14 +31,14 @@ start()
 	echo "A web server is already running, please stop it or reboot"
   else
 	echo "Starting web server..."
-	# Corrigido por IA (Claude): browsers and the new TLS library refuse the
+	# Fixed by AI (Claude): browsers and the new TLS library refuse the
 	# short keys made by older versions, so HTTPS would stop working. The old
 	# certificate is kept as lighttpd.pem.old.
 	if /system/sdcard/bin/openssl x509 -in $PEM -noout -text 2>/dev/null | grep -qE 'Public-Key: \((512|768|1024) bit\)'; then
 	  mv -f $PEM $PEM.old
 	  make_cert
 	fi
-	# Corrigido por IA (Claude): a configuration from the old web pages does not
+	# Fixed by AI (Claude): a configuration from the old web pages does not
 	# work with the new ones, so it is saved as lighttpd.conf.old and replaced.
 	CONF=/system/sdcard/config/lighttpd.conf
 	if [ -f "$CONF" ] && ! grep -q '^# yihack-web v2' "$CONF"; then

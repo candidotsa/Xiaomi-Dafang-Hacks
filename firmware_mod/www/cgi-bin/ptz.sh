@@ -1,6 +1,6 @@
 #!/bin/sh
 # GET ptz.sh?dir=up|down|left|right&time=<seconds>
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 . "$SD/scripts/common_functions.sh"
 

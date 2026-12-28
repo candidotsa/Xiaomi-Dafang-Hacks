@@ -2,7 +2,7 @@
 # POST speaker.sh?vol=0-100: plays the body on the speaker of the camera.
 # Body: PCM without a header, 16 bit little endian, mono, 8000 Hz (all that
 # audioplay understands), at most 30 seconds.
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 
 require_post

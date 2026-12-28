@@ -1,6 +1,6 @@
 #!/bin/sh
 # List of the hours (or days) that have motion videos, newest first.
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 
 DIR="$SD/DCIM/Motion/Videos"

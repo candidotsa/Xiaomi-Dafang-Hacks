@@ -13,7 +13,7 @@
  		"/usr/share/zoneinfo/\0/share/zoneinfo/\0/etc/zoneinfo/\0";
  
  	s = getenv("TZ");
-+	/* Corrigido por IA (Claude): like the uClibc programs on the camera,
++	/* Fixed by AI (Claude): like the uClibc programs on the camera,
 +	 * without $TZ the time zone is read from /etc/TZ */
 +	if (!s) {
 +		static char etc_tz[128];

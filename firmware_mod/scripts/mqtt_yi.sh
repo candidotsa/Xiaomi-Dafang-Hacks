@@ -1,5 +1,5 @@
 #!/bin/sh
-# Corrigido por IA (Claude): the MQTT topics of the Yi cameras, used by the
+# Fixed by AI (Claude): the MQTT topics of the Yi cameras, used by the
 # Home Assistant yi_hack integration:
 #   commands on <topic>/cmnd/camera/<name>, state on <topic>/stat/camera/<name>
 # Sourced after mqtt.conf and common_functions.sh.

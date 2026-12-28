@@ -1,7 +1,7 @@
 #!/bin/sh
 # GET service.sh                       state of every service
 # POST service.sh with name=&action=start|stop|enable|disable
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 . "$SD/scripts/common_functions.sh"
 

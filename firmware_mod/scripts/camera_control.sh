@@ -1,5 +1,5 @@
 #!/bin/sh
-# Corrigido por IA (Claude): the camera actions shared by the web page and by
+# Fixed by AI (Claude): the camera actions shared by the web page and by
 # MQTT. Every action is listed here; anything else is refused.
 # Sourced after common_functions.sh and web_lib.sh.
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Corrigido por IA (Claude): rewritten. Updates the card from GitHub.
+# Fixed by AI (Claude): rewritten. Updates the card from GitHub.
 #
 #   autoupdate.sh check      writes the newest version to /tmp/update.latest
 #   autoupdate.sh install    downloads what changed, then restarts the camera

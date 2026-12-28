@@ -1,4 +1,4 @@
-/* Corrigido por IA (Claude): web interface of the camera.
+/* Fixed by AI (Claude): web interface of the camera.
  * Data from the camera is only ever written with textContent / properties,
  * never as HTML. */
 'use strict';
@@ -213,7 +213,7 @@ async function settingsForm(view, name, title, note) {
 		inputs.push({ key, input, initial: input.value });
 		let control = input;
 		if (type === 'secret') {
-			/* Corrigido por IA (Claude): shows what is being typed; the saved password is never sent to the page */
+			/* Fixed by AI (Claude): shows what is being typed; the saved password is never sent to the page */
 			const toggle = el('button', { type: 'button', textContent: 'Show' });
 			toggle.onclick = () => {
 				const hidden = input.type === 'password';
@@ -333,7 +333,7 @@ const PAGES = {
 	},
 
 	async live(view) {
-		/* Corrigido por IA (Claude): pictures one after the other; the full video is in the RTSP stream */
+		/* Fixed by AI (Claude): pictures one after the other; the full video is in the RTSP stream */
 		const image = el('img', { className: 'live', alt: 'Camera picture' });
 		const trouble = el('p', { className: 'note', hidden: true,
 			textContent: 'No picture from the camera. Check that "rtsp" is running in Services.' });

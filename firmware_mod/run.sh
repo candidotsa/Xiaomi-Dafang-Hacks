@@ -206,7 +206,7 @@ if [ -f /system/sdcard/controlscripts/configureMotion ]; then
     . /system/sdcard/controlscripts/configureMotion  2>/dev/null
 fi
 
-## Corrigido por IA (Claude): when the new files are copied over an older
+## Fixed by AI (Claude): when the new files are copied over an older
 ## installation, remove what is left of the old web pages and of the email,
 ## Telegram and Matrix features. Your own .conf files are not touched.
 SD=/system/sdcard

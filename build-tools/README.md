@@ -1,6 +1,6 @@
 # Building the programs in `firmware_mod/bin`
 
-Corrigido por IA (Claude). `build.sh` downloads the sources, applies the patches
+Fixed by AI (Claude). `build.sh` downloads the sources, applies the patches
 in `patches/` and builds static MIPS32r2 (hard float) programs with the zig
 compiler and its musl C library.
 

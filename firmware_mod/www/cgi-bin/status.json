@@ -1,6 +1,6 @@
 #!/bin/sh
 # Camera status, in the shape the Home Assistant yi_hack integration reads.
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 . "$SD/scripts/common_functions.sh"
 

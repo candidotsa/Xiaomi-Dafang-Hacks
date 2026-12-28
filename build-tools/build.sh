@@ -1,5 +1,5 @@
 #!/bin/bash
-# Corrigido por IA (Claude): builds the programs in firmware_mod/bin again from
+# Fixed by AI (Claude): builds the programs in firmware_mod/bin again from
 # their sources, for the MIPS processor of the Dafang (static, musl).
 #
 # Needs a Linux PC with: git curl make cmake autoconf automake libtool
@@ -108,7 +108,7 @@ make -j"$J" mosquitto_pub mosquitto_sub > make.log 2>&1
 cp client/mosquitto_pub client/mosquitto_sub "$P/bin/"
 
 step "lighttpd (web server)"
-# Corrigido por IA (Claude): the camera has Linux 3.10; without the next two options
+# Fixed by AI (Claude): the camera has Linux 3.10; without the next two options
 # files larger than a few kB cannot be sent over HTTPS (preadv2 needs Linux 4.6)
 mkdir "$B/lighttpd" && cd "$B/lighttpd"
 PKG_CONFIG_LIBDIR="$P/lib/pkgconfig" PATH="$P/bin:$PATH" cmake "$SRC/lighttpd" -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=mipsel \

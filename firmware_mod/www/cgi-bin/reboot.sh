@@ -1,5 +1,5 @@
 #!/bin/sh
-# Corrigido por IA (Claude).
+# Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 
 require_same_origin

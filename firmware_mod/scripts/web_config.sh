@@ -1,5 +1,5 @@
 #!/bin/sh
-# Corrigido por IA (Claude): reading and saving of the settings used by
+# Fixed by AI (Claude): reading and saving of the settings used by
 # www/cgi-bin/get_configs.sh and set_configs.sh. config_* prints JSON members,
 # save_* validates each field of the request and stores only the valid ones.
 # Sourced after web_lib.sh, common_functions.sh (and camera_control.sh to save).

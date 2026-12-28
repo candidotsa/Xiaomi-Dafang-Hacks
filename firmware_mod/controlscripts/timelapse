@@ -11,7 +11,7 @@ status()
 
 start()
 {
-  # Corrigido por IA (Claude): never two at the same time
+  # Fixed by AI (Claude): never two at the same time
   if [ -n "$(status 2>/dev/null)" ]; then
 	echo "Timelapse already running"
 	return

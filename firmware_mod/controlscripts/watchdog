@@ -1,5 +1,5 @@
 #!/bin/sh
-# Corrigido por IA (Claude): starts again the services that stopped by
+# Fixed by AI (Claude): starts again the services that stopped by
 # themselves. A service that was stopped on purpose has no PID file and is left
 # alone.
 PIDFILE="/run/watchdog.pid"
