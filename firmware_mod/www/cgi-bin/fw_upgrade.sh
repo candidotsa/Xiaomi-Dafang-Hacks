@@ -1,7 +1,8 @@
 #!/bin/sh
 # GET  fw_upgrade.sh?get=info       installed and newest version
 # GET  fw_upgrade.sh?get=progress   what a running update is doing
-# POST fw_upgrade.sh with action=check|install
+# GET  fw_upgrade.sh?get=versions   all the versions that can be installed
+# POST fw_upgrade.sh with action=check|install; install can have version=2.5.8-dafang
 # Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 
@@ -10,7 +11,7 @@ LATEST=/tmp/update.latest
 STATUS=/tmp/update.status
 
 background() {
-	"$SD/bin/busybox" nohup /bin/sh "$SD/autoupdate.sh" "$1" > /dev/null 2>&1 < /dev/null &
+	"$SD/bin/busybox" nohup /bin/sh "$SD/autoupdate.sh" "$@" > /dev/null 2>&1 < /dev/null &
 }
 
 info() {
@@ -28,8 +29,14 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
 			;;
 		install)
 			[ -d /tmp/update.lock ] && json_fail "An update is already running" "409 Conflict"
+			if WANTED=$(param version) && [ -n "$WANTED" ]; then
+				is_chars "$WANTED" 'A-Za-z0-9.-' 32 && grep -q "^[0-9a-f]* $(printf '%s' "$WANTED" | sed 's/\./\\./g') " /tmp/update.versions 2>/dev/null ||
+					json_fail "This version is not in the list"
+			else
+				WANTED=
+			fi
 			echo "Starting" > "$STATUS"
-			background install
+			background install $WANTED
 			json_ok
 			;;
 		*) json_fail "Unknown action" ;;
@@ -46,6 +53,17 @@ case "$(param get)" in
 			background check
 		fi
 		info
+		;;
+	versions)
+		sh "$SD/autoupdate.sh" versions > /dev/null 2>&1 < /dev/null || json_fail "$(cat /tmp/update.check)" "502 Bad Gateway"
+		json_head
+		printf '{"error":"false","fw_version":"%s","versions":[' "$(json_escape "$VERSION")"
+		SEP=
+		while read -r sha version title; do
+			printf '%s\n{"version":"%s","title":"%s"}' "$SEP" "$(json_escape "$version")" "$(json_escape "$title")"
+			SEP=,
+		done < /tmp/update.versions
+		printf '\n]}\n'
 		;;
 	progress)
 		NOW=$(cat "$STATUS" 2>/dev/null)

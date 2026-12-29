@@ -1,4 +1,4 @@
-# yihack-web v3
+# yihack-web v4
 # Fixed by AI (Claude): the line above tells controlscripts/lighttpd that
 # this configuration is current. Older ones are saved and replaced.
 
@@ -42,6 +42,9 @@ server.modules = ("mod_rewrite",
 $HTTP["url"] =~ "^/cgi-bin/" {
 	cgi.assign = ( ".sh" => "/bin/sh", ".json" => "/bin/sh" )
 }
+
+# "Listen": the sound goes out as it comes, not when it ends
+$HTTP["url"] == "/cgi-bin/listen.sh" { server.stream-response-body = 2 }
 
 # The same pages on http (used by the Home Assistant yi_hack integration, as on
 # the Yi cameras) and on https. Both ask for the password, also from 127.0.0.1.

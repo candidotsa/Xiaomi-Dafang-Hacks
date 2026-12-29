@@ -203,7 +203,7 @@ save_video() {
 
 # ---- motion ----------------------------------------------------------------
 
-MOTION_PLAIN="region_of_interest motion_sensitivity motion_indicator_color motion_timeout motion_detection motion_tracking
+MOTION_PLAIN="region_of_interest motion_sensitivity motion_indicator_color motion_timeout motion_detection motion_tracking tracking_step
 motion_trigger_led publish_mqtt_message publish_mqtt_snapshot publish_mqtt_video night_mode_event_delay video_duration
 video_use_rtsp save_snapshot max_snapshot_days save_video max_video_days
 ftp_snapshot ftp_video ftp_host ftp_port ftp_username ftp_stills_dir ftp_videos_dir
@@ -212,6 +212,8 @@ smb_snapshot smb_video smb_share smb_username smb_stills_path smb_videos_path"
 config_motion() {
 	conf_init motion.conf
 	local f="$CONF/motion.conf"
+	# not in the settings of older versions
+	[ -n "$(conf_get "$f" tracking_step)" ] || conf_set "$f" tracking_step 200
 	fields "$f" $MOTION_PLAIN
 	secret_field "$f" ftp_password
 	secret_field "$f" smb_password
@@ -227,6 +229,7 @@ save_motion() {
 	set_uint "$f" motion_timeout -1 100000
 	set_choice "$f" motion_detection on off
 	set_choice "$f" motion_tracking on off
+	set_uint "$f" tracking_step 50 600
 	for k in motion_trigger_led publish_mqtt_message publish_mqtt_snapshot publish_mqtt_video video_use_rtsp \
 		save_snapshot save_video ftp_snapshot ftp_video smb_snapshot smb_video; do
 		set_choice "$f" "$k" true false

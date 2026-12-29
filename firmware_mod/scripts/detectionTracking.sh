@@ -99,26 +99,28 @@ fi
 
 [ $((UP + DOWN + RIGHT + LEFT)) -eq 0 ] && exit 0
 
-# Do the actual movement. The video server waits for it.
-. /system/sdcard/scripts/common_functions.sh
-STEPS=$STEP
-(
-	if [ ${UP} == 1 ]; then
-		motor up ${STEPS}
-	fi
+# Do the actual movement. The video server waits for it, so nothing here that is
+# not needed: common_functions.sh alone takes longer than the turn.
+SD=/system/sdcard
+STEPS=$(sed -n 's/^tracking_step=//p' $SD/config/motion.conf | tail -n 1)
+case "$STEPS" in [1-9][0-9] | [1-9][0-9][0-9]) ;; *) STEPS=200 ;; esac
 
-	if [ ${DOWN} == 1 ]; then
-		motor down ${STEPS}
-	fi
+# turn <direction> <steps>: the motor needs 1.3 ms for each step
+turn() {
+	$SD/bin/motor -d "$1" -s "$2" > /dev/null 2>&1
+	$SD/bin/busybox sleep "$(awk -v s="$2" 'BEGIN { print s * 1.3 / 1000 }')"
+}
 
-	if [ ${RIGHT} == 1 ]; then
-		motor right ${STEPS}
-	fi
+[ ${RIGHT} = 1 ] && turn r "$STEPS"
+[ ${LEFT} = 1 ] && turn l "$STEPS"
+# the picture is lower than it is wide, and so are its parts
+[ ${UP} = 1 ] && turn u $((STEPS / 2))
+[ ${DOWN} = 1 ] && turn d $((STEPS / 2))
 
-	if [ ${LEFT} == 1 ]; then
-		motor left $STEPS
-	fi
-) > /dev/null 2>&1
+if grep -q '^DISPLAY_AXIS=.*true' $SD/config/osd.conf 2>/dev/null; then
+	. $SD/scripts/common_functions.sh
+	update_axis > /dev/null 2>&1
+fi
 # a moment for the picture to be still again
-/system/sdcard/bin/busybox sleep 0.7
+$SD/bin/busybox sleep 0.4
 : > $MOVED

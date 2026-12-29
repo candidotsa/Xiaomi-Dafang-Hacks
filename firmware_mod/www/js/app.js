@@ -131,6 +131,7 @@ const FORMS = {
 		['motion_detection', 'Motion detection', onOff],
 		['motion_sensitivity', 'Sensitivity', [['0', 'Very low'], ['1', 'Low'], ['2', 'Moderate'], ['3', 'High'], ['4', 'Very high']]],
 		['motion_tracking', 'Follow the movement', onOff],
+		['tracking_step', 'How far it turns each time', [['100', 'Short'], ['200', 'Normal'], ['300', 'Far'], ['400', 'Very far']]],
 		['region_of_interest', 'Region (x0,y0,x1,y1)', 'text'],
 		['motion_indicator_color', 'Indicator colour (-1 = none, 0 to 7)', 'number'],
 		['motion_timeout', 'Go back to the home position after (s, -1 = never)', 'number'],
@@ -321,6 +322,84 @@ async function toCameraSound(blob) {
 	return pcm.buffer;
 }
 
+/* Fixed by AI (Claude): the sound of the microphone, as it comes from listen.sh */
+function listenButton() {
+	const button = el('button', { type: 'button', textContent: 'Listen' });
+	let stop = null;
+	const muLaw = byte => {
+		byte = ~byte & 255;
+		const value = (((byte & 15) << 3) + 132 << (byte >> 4 & 7)) - 132;
+		return (byte & 128 ? -value : value) / 32768;
+	};
+	const play = async () => {
+		/* before anything that takes time: phones only allow it right after the touch */
+		const context = new AudioContext();
+		const request = new AbortController();
+		const mp3 = new Audio();
+		let playing = true;
+		stop = () => {
+			if (!playing) return;
+			playing = false;
+			stop = null;
+			request.abort();
+			mp3.pause();
+			mp3.removeAttribute('src');
+			context.close();
+			button.textContent = 'Listen';
+		};
+		const end = stop;
+		button.textContent = 'Stop listening';
+		try {
+			const info = await api('listen.sh?get=format');
+			if (!playing) return;
+			if (info.format === 'MP3') {
+				mp3.onended = mp3.onerror = end;
+				mp3.src = 'cgi-bin/listen.sh?t=' + Date.now();
+				await mp3.play();
+				return;
+			}
+			const response = await fetch('cgi-bin/listen.sh', { cache: 'no-store', signal: request.signal });
+			if (!response.ok) throw new Error((await response.json().catch(() => ({}))).description || 'No sound from the camera');
+			const reader = response.body.getReader();
+			const rate = Number(info.rate) || 8000;
+			const size = info.format === 'PCM' ? 2 : 1;
+			let rest = new Uint8Array(0);
+			let at = 0;
+			while (playing) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				/* the page was changed */
+				if (!button.isConnected) return end();
+				const bytes = new Uint8Array(rest.length + value.length);
+				bytes.set(rest);
+				bytes.set(value, rest.length);
+				const count = Math.floor(bytes.length / size);
+				/* a tenth of a second at a time */
+				if (count < rate / 10) { rest = bytes; continue; }
+				rest = bytes.slice(count * size);
+				const now = context.currentTime;
+				/* too far behind: leave some out instead of staying late */
+				if (at > now + 1.5) continue;
+				const sound = context.createBuffer(1, count, rate);
+				const samples = sound.getChannelData(0);
+				const data = new DataView(bytes.buffer);
+				for (let i = 0; i < count; i++) samples[i] = size === 2 ? data.getInt16(i * 2) / 32768 : muLaw(bytes[i]);
+				const source = context.createBufferSource();
+				source.buffer = sound;
+				source.connect(context.destination);
+				if (at < now + 0.05) at = now + 0.3;
+				source.start(at);
+				at += sound.duration;
+			}
+		} catch (error) {
+			if (playing) toast(error.message);
+		}
+		end();
+	};
+	button.onclick = () => stop ? stop() : play();
+	return button;
+}
+
 function talkControls() {
 	/* browsers only give the microphone to pages opened with https */
 	if (!window.isSecureContext || !navigator.mediaDevices) {
@@ -442,7 +521,7 @@ const PAGES = {
 		image.onload = () => { trouble.hidden = true; setTimeout(next, 400); };
 		image.onerror = () => { trouble.hidden = false; setTimeout(next, 5000); };
 		const save = el('button', { type: 'button', textContent: 'Save picture', onclick: savePicture });
-		card(view, null, image, trouble, el('div', { className: 'buttons' }, save, ...talkControls()));
+		card(view, null, image, trouble, el('div', { className: 'buttons' }, save, listenButton(), ...talkControls()));
 		next();
 
 		const move = dir => el('button', { type: 'button', textContent: { up: '▲', down: '▼', left: '◀', right: '▶' }[dir],
@@ -597,10 +676,13 @@ const PAGES = {
 			show(found);
 			if (found.latest_fw === found.fw_version) toast('Already the newest version');
 		} });
-		install.onclick = async () => {
-			if (!window.confirm('Install the update? It takes a few minutes. Your settings are kept.')) return;
-			if (!await run(api('fw_upgrade.sh', { action: 'install' }))) return;
-			install.disabled = check.disabled = true;
+		const others = el('button', { type: 'button', textContent: 'Show the versions' });
+		const list = el('div', {});
+		const buttons = () => [install, check, others, ...list.querySelectorAll('button')];
+		const start = async (question, what) => {
+			if (!window.confirm(question)) return;
+			if (!await run(api('fw_upgrade.sh', { action: 'install', ...what }))) return;
+			buttons().forEach(button => { button.disabled = true; });
 			const watch = async () => {
 				if (!versions.isConnected) return;
 				const p = await api('fw_upgrade.sh?get=progress').catch(() => null);
@@ -609,12 +691,33 @@ const PAGES = {
 					install.hidden = true;
 					versions.textContent += '. Loading the new page…';
 					setTimeout(() => location.reload(), /Reboot/.test(p.status) ? 15000 : 5000);
-				} else if (p && /^(Failed|Already)/.test(p.status)) install.disabled = check.disabled = false;
+				} else if (p && /^(Failed|Already)/.test(p.status)) buttons().forEach(button => { button.disabled = false; });
 				else setTimeout(watch, 3000);
 			};
 			watch();
 		};
+		install.onclick = () => start('Install the update? It takes a few minutes. Your settings are kept.');
 		card(view, 'Update', versions, el('div', { className: 'buttons' }, check, install));
+
+		/* Fixed by AI (Claude): any version from GitHub, also an older one */
+		others.onclick = async () => {
+			others.disabled = true;
+			others.textContent = 'Asking GitHub…';
+			const found = await run(api('fw_upgrade.sh?get=versions'));
+			others.disabled = false;
+			others.textContent = 'Show the versions';
+			if (!found) return;
+			const installed = found.versions.findIndex(v => v.version === found.fw_version);
+			list.replaceChildren(...found.versions.map((v, i) => el('div', { className: 'row version' },
+				el('span', { textContent: v.version.replace('-dafang', '') + ': ' + v.title }),
+				i === installed ? el('span', { className: 'note', textContent: 'Installed' })
+					: el('button', { type: 'button', textContent: 'Install', onclick: () => start(
+						installed >= 0 && i > installed
+							? 'Go back to ' + v.version + '? What was added or fixed after it is lost. Your settings are kept.'
+							: 'Install ' + v.version + '? It takes a few minutes. Your settings are kept.', { version: v.version }) }))));
+		};
+		card(view, 'All versions', el('p', { className: 'note', textContent: 'If a new version gives trouble, install the one from before. The camera needs the internet for this.' }),
+			el('div', { className: 'buttons' }, others), list);
 	},
 
 	async logs(view) {

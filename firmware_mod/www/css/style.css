@@ -26,6 +26,8 @@ h2 { font-size: 16px; margin: 0 0 10px; }
 .row { display: flex; align-items: center; gap: 4px 16px; padding: 9px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
 h2 + .row, form > .row:first-child { border-top: 0; }
 .row > label:first-child, .row > span:first-child { color: var(--muted); flex: 0 0 35%; min-width: 150px; }
+.version { flex-wrap: nowrap; }
+.version > span:first-child { color: inherit; flex: 1; }
 .value { flex: 1; min-width: 200px; overflow-wrap: anywhere; }
 .value small { display: block; color: var(--muted); margin-top: 3px; }
 /* switches: the look says on or off, and so does the word */

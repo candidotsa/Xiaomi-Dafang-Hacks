@@ -3,6 +3,8 @@
 #
 #   autoupdate.sh check      writes the newest version to /tmp/update.latest
 #   autoupdate.sh install    downloads what changed, then restarts the services
+#   autoupdate.sh versions   writes the versions there are to /tmp/update.versions
+#   autoupdate.sh install <version>   one of those, also an older one
 #
 # The connection is encrypted and checked, and every file is compared with the
 # checksum that GitHub has for it. Nothing on the card changes before all the
@@ -10,6 +12,9 @@
 
 SD="${SD:-/system/sdcard}"
 LATEST=/tmp/update.latest
+VERSIONS=/tmp/update.versions
+# the update page of the ones before this could not always install another one
+OLDEST=2.5.2
 STATUS=/tmp/update.status
 LOCK=/tmp/update.lock
 NEW="$SD/.update"
@@ -21,7 +26,7 @@ sha1sum() { "$SD/bin/busybox" sha1sum "$@"; }
 
 # the running script is replaced by the update, so work from a copy
 if [ "$1" = install ] && [ "$0" != /tmp/autoupdate.sh ]; then
-	cp "$0" /tmp/autoupdate.sh && exec /bin/sh /tmp/autoupdate.sh install
+	cp "$0" /tmp/autoupdate.sh && exec /bin/sh /tmp/autoupdate.sh "$@"
 fi
 
 say() {
@@ -73,6 +78,31 @@ find_latest() {
 	echo "$VERSION" > "$LATEST"
 }
 
+# one line for each version, the newest first: <commit> <version> <title>
+find_versions() {
+	$CURL --max-time 40 -o /tmp/update.commits "$API/$UPDATE_REPO/commits?sha=$UPDATE_BRANCH&path=firmware_mod/www/version&per_page=50" 2>/tmp/update.err ||
+		fail "no answer from GitHub ($(head -n 1 /tmp/update.err | cut -c 1-120))"
+	# the first line of each commit is "2.5.10: what is new"
+	jq -r '.[] | .sha + " " + (.commit.message | split("\n")[0])' /tmp/update.commits 2>/dev/null |
+		sed -n 's/^\([0-9a-f]\{40\}\) \([0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}\): \(.*\)$/\1 \2-dafang \3/p' > "$VERSIONS.new"
+	rm -f /tmp/update.commits
+	: > "$VERSIONS"
+	while read -r sha version title; do
+		is_older "$version" "$OLDEST" || echo "$sha $version $title" >> "$VERSIONS"
+	done < "$VERSIONS.new"
+	rm -f "$VERSIONS.new"
+	[ -s "$VERSIONS" ] || fail "no versions found on GitHub"
+}
+
+# the version that was chosen, from the list
+find_chosen() {
+	[ -s "$VERSIONS" ] || find_versions
+	COMMIT=$(awk -v v="$1" '$2 == v { print $1; exit }' "$VERSIONS")
+	[ "${#COMMIT}" -eq 40 ] || fail "$1 is not in the list of versions"
+	VERSION=$($CURL --max-time 20 "$RAW/$UPDATE_REPO/$COMMIT/firmware_mod/www/version" 2>/dev/null)
+	[ "$VERSION" = "$1" ] || fail "$1 was not found on GitHub"
+}
+
 # the checksum git uses: sha1 of "blob <size>", a zero byte and the contents
 git_sha() {
 	{ printf 'blob %s\000' "$(stat -c %s "$1")"; cat "$1"; } | sha1sum | cut -d ' ' -f 1
@@ -82,8 +112,13 @@ install() {
 	mkdir "$LOCK" 2>/dev/null || { echo "An update is already running"; exit 1; }
 	trap 'rm -rf "$LOCK" "$NEW" /tmp/update.tree /tmp/update.list' EXIT
 	trap 'exit 1' INT TERM
-	say "Looking for the newest version"
-	find_latest
+	if [ "$1" ]; then
+		say "Looking for $1"
+		find_chosen "$1"
+	else
+		say "Looking for the newest version"
+		find_latest
+	fi
 	if [ -n "$OLDER" ]; then
 		say "Already up to date ($VERSION)"
 		exit 0
@@ -152,9 +187,10 @@ install() {
 
 case "$1" in
 	check) STATUS=/tmp/update.check; find_latest ;;
-	install) install ;;
+	versions) STATUS=/tmp/update.check; find_versions ;;
+	install) install "$2" ;;
 	*)
-		echo "Usage: $0 check|install"
+		echo "Usage: $0 check|versions|install [version]"
 		exit 1
 		;;
 esac

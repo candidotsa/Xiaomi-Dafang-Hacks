@@ -28,7 +28,7 @@ case "$NAME" in
 	motion)
 		# what the camera is using now, and what is in the settings
 		echo "in use now: sensitivity $("$SD/bin/setconf" -g m) (-1 = off)"
-		grep -E '^(motion_(detection|sensitivity|tracking|timeout)|region_of_interest|night_mode_event_delay|save_video|save_snapshot|max_video_days|max_snapshot_days|video_duration|video_use_rtsp)=' "$SD/config/motion.conf"
+		grep -E '^(motion_(detection|sensitivity|tracking|timeout)|tracking_step|region_of_interest|night_mode_event_delay|save_video|save_snapshot|max_video_days|max_snapshot_days|video_duration|video_use_rtsp)=' "$SD/config/motion.conf"
 		echo
 		tail -n 200 "$SD/log/motion.log" | mask
 		;;

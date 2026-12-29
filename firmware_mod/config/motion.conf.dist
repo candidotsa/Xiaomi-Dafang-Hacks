@@ -13,6 +13,8 @@ motion_indicator_color=2
 motion_timeout=-1
 motion_detection=on
 motion_tracking=off
+# motor steps of each turn when following the movement (half of it up and down)
+tracking_step=200
 
 # Configure how to deal with motion events:
 
