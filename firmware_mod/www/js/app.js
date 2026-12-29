@@ -577,14 +577,35 @@ const PAGES = {
 	async events(view) {
 		const data = await run(api('eventsdir.sh'));
 		if (!data) return;
-		const player = el('video', { controls: true, hidden: true });
+		/* Fixed by AI (Claude): stays in sight while the list moves under it. Before, a video
+		   from further down played above the edge of the screen. */
+		const player = el('video', { controls: true, playsInline: true });
+		const title = el('p', { className: 'note' });
+		const box = el('div', { className: 'player', hidden: true }, player, title);
+		const play = (button, f, url) => {
+			list.querySelectorAll('.playing').forEach(item => item.classList.remove('playing'));
+			button.classList.add('playing');
+			box.hidden = false;
+			title.textContent = f.time;
+			player.src = url;
+			player.load();
+			player.play().catch(error => {
+				/* another one was chosen before this one began */
+				if (error.name === 'AbortError' || !player.src.endsWith(url)) return;
+				if (error.name === 'NotAllowedError') title.textContent = f.time + ' - press play';
+			});
+		};
+		player.onerror = () => {
+			if (!player.getAttribute('src')) return;
+			title.textContent += ' - this browser could not play it (' + (player.error && player.error.message || 'error ' + (player.error || {}).code) + '). Try "Save".';
+		};
 		const list = el('div', { className: 'thumbs' });
 		const all = el('div', { className: 'buttons' });
 		const remove = async (question, what, record) => {
 			if (!window.confirm(question)) return;
 			player.pause();
 			player.removeAttribute('src');
-			player.hidden = true;
+			box.hidden = true;
 			if (await run(api('eventsfiledel.sh', what), 'Deleted')) await show(record);
 		};
 		const show = async record => {
@@ -597,10 +618,10 @@ const PAGES = {
 			}
 			list.replaceChildren(...files.records.map(f => {
 				const base = '/alarm_record/' + record.dirname + '/';
-				const play = el('button', { type: 'button', onclick: () => { player.hidden = false; player.src = base + f.filename; player.play().catch(() => {}); } },
+				const picture = el('button', { type: 'button', onclick: () => play(picture, f, base + f.filename) },
 					f.thumbfilename ? el('img', { src: base + f.thumbfilename, alt: '', loading: 'lazy' }) : null,
 					el('span', { textContent: f.time }));
-				return el('div', {}, play, el('div', { className: 'buttons' },
+				return el('div', {}, picture, el('div', { className: 'buttons' },
 					el('a', { className: 'button', href: base + f.filename, download: f.filename, textContent: 'Save' }),
 					el('button', { type: 'button', className: 'danger', textContent: 'Delete', onclick: () =>
 						remove('Delete the video of ' + f.time.replace('Time: ', '') + '?', { file: record.dirname + '/' + f.filename }, record) })));
@@ -613,7 +634,7 @@ const PAGES = {
 			? el('div', { className: 'buttons' }, ...data.records.map(r => el('button', { type: 'button',
 				textContent: name(r), onclick: () => show(r) })))
 			: el('p', { className: 'note', textContent: 'No videos yet. Turn on "Save videos on the card" in Motion.' }));
-		card(view, null, player, list, all);
+		card(view, null, box, list, all);
 	},
 
 	async rtsp(view) {
