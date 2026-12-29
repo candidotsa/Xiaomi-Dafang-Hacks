@@ -494,21 +494,41 @@ const PAGES = {
 		if (!data) return;
 		const player = el('video', { controls: true, hidden: true });
 		const list = el('div', { className: 'thumbs' });
+		const all = el('div', { className: 'buttons' });
+		const remove = async (question, what, record) => {
+			if (!window.confirm(question)) return;
+			player.pause();
+			player.removeAttribute('src');
+			player.hidden = true;
+			if (await run(api('eventsfiledel.sh', what), 'Deleted')) await show(record);
+		};
 		const show = async record => {
 			const files = await run(api('eventsfile.sh?dirname=' + encodeURIComponent(record.dirname)));
 			if (!files) return;
+			/* the last one is gone, and its folder with it */
+			if (!files.records.length) {
+				view.replaceChildren();
+				return PAGES.events(view);
+			}
 			list.replaceChildren(...files.records.map(f => {
 				const base = '/alarm_record/' + record.dirname + '/';
-				return el('button', { type: 'button', onclick: () => { player.hidden = false; player.src = base + f.filename; player.play(); } },
+				const play = el('button', { type: 'button', onclick: () => { player.hidden = false; player.src = base + f.filename; player.play().catch(() => {}); } },
 					f.thumbfilename ? el('img', { src: base + f.thumbfilename, alt: '', loading: 'lazy' }) : null,
 					el('span', { textContent: f.time }));
+				return el('div', {}, play, el('div', { className: 'buttons' },
+					el('a', { className: 'button', href: base + f.filename, download: f.filename, textContent: 'Save' }),
+					el('button', { type: 'button', className: 'danger', textContent: 'Delete', onclick: () =>
+						remove('Delete the video of ' + f.time.replace('Time: ', '') + '?', { file: record.dirname + '/' + f.filename }, record) })));
 			}));
+			all.replaceChildren(el('button', { type: 'button', className: 'danger', textContent: 'Delete all of these (' + files.records.length + ')', onclick: () =>
+				remove('Delete the ' + files.records.length + ' videos of ' + name(record) + '?', { dir: record.dirname }, record) }));
 		};
+		const name = record => record.datetime.replace('Date: ', '').replace('Time: ', '');
 		card(view, 'Motion videos', data.records.length
 			? el('div', { className: 'buttons' }, ...data.records.map(r => el('button', { type: 'button',
-				textContent: r.datetime.replace('Date: ', '').replace('Time: ', ''), onclick: () => show(r) })))
+				textContent: name(r), onclick: () => show(r) })))
 			: el('p', { className: 'note', textContent: 'No videos yet. Turn on "Save videos on the card" in Motion.' }));
-		card(view, null, player, list);
+		card(view, null, player, list, all);
 	},
 
 	async rtsp(view) {

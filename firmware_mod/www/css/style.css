@@ -41,10 +41,11 @@ h2 + .row, form > .row:first-child { border-top: 0; }
 .usage { display: flex; align-items: center; gap: 10px; }
 .bar { flex: 1; max-width: 300px; height: 10px; border-radius: 5px; background: var(--off); overflow: hidden; }
 .bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
-input, select, textarea, button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; }
+input, select, textarea, button, a.button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; }
 input, select { width: 280px; max-width: 100%; }
 textarea { width: 100%; min-height: 80px; font-family: monospace; font-size: 12px; }
 button { cursor: pointer; }
+a.button { text-decoration: none; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.danger { color: var(--danger); border-color: var(--danger); }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -52,7 +53,8 @@ button.danger { color: var(--danger); border-color: var(--danger); }
 .pad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; justify-content: center; margin: 10px 0; }
 .pad button { height: 44px; }
 .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
-.thumbs button { padding: 4px; }
+.thumbs > div > button { padding: 4px; width: 100%; }
+.thumbs + .buttons { margin-top: 18px; }
 .thumbs img { width: 100%; display: block; border-radius: 4px; }
 video { width: 100%; }
 pre { overflow: auto; max-height: 420px; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
