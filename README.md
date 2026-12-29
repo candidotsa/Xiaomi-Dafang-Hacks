@@ -1,83 +1,68 @@
-## Xiaomi DaFang Hacks / XiaoFang 1S / Wyzecam V2 / Wyzecam Pan / Other T20 Devices
+# Dafang camera firmware, yi-hack style
 
-[![Join the chat at https://gitter.im/Xiaomi-Dafang-Hacks/Lobby](https://badges.gitter.im/Xiaomi-Dafang-Hacks/Lobby.svg)](https://gitter.im/Xiaomi-Dafang-Hacks/Lobby?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
+Custom firmware for the **Xiaomi Dafang** and other cameras with the Ingenic T20. It is a
+fork of [Xiaomi-Dafang-Hacks](https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks) with the
+web page, services and Home Assistant integration made to look like
+[yi-hack v4](https://github.com/TheCrypt0/yi-hack-v4). The camera works on your own network,
+without the Xiaomi cloud.
 
-This repository contains custom firmware for the following devices:
+The changes in this fork were made by AI (Claude) and tested by the owner of the repository
+on his camera.
 
-Name | Picture
+## What it does
+
+* Web page with Live (picture, listen, talk, movement), Events, Configurations, Logs and Update
+* RTSP video with sound; talk to the camera over RTSP (ONVIF Profile T voice)
+* Motion detection, tracking, pictures and videos on the card, with your choice of how many
+  days to keep and how much space to leave free
+* Home Assistant through the [yi-hack integration](https://github.com/roleoroleo/yi-hack_ha_integration), and MQTT
+* Services: HTTPD, SSH, FTP, Telnet, NTPD, MQTT and RTSP
+* Updates from the page, with a list of versions to go back to
+* Looks after itself: Wi-Fi that drops, a full card, errors on the card, video that stops
+
+Email, Telegram, Matrix and Dropbox were removed. Version by version, the changes are in the
+[commits](https://github.com/candidotsa/Xiaomi-Dafang-Hacks/commits/master/firmware_mod/www/version).
+
+## Which cameras
+
+Name | State
 --- | ---
-Xiaomi Dafang | ![Dafang](/dafang.png)
-Xiaomi Xiaofang 1S (old Version with T20 is supported, newer Version with T20L is in beta) | ![XiaoFang](/xiaofang.png)
-Wyzecam Pan | ![Dafang](/dafang.png)
-Wyzecam V2 | ![XiaoFang](/xiaofang.png)
-Neos SmartCam | ![XiaoFang](/xiaofang.png)
-Sannce I21AG, MixSight HX-I2110T2, WanScam HW0036, Digoo BB-M2 | ![XiaoFang](/sannce.jpg)
-Any other Device with Ingenic T10/T20 Device https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks/issues/980 | ![T20](/t20.png)
+Xiaomi Dafang | Tested on **one** real camera
+Xiaomi Xiaofang 1S (T20), Wyzecam V2, Wyzecam Pan, Neos SmartCam, Sannce I21AG, MixSight HX-I2110T2, WanScam HW0036, Digoo BB-M2 | Worked with the original project. **Not tested with this fork**: tell us how it goes
+Xiaofang 1S (T20L) | See the [instructions of the original project](/hacks/install_cfw_t20l.md); not tested with this fork
 
-If you want to test the Xiaofang T20L (newer version) please check out the [additional instructions](https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks/blob/master/hacks/install_cfw_t20l.md).
+**Do not install the latest original firmware on your camera**: it stops this kind of firmware
+from working ([more about it](https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks/issues/669)).
 
-If you have a classic XiaoFang with a ARM-Processor, consider using https://github.com/samtap/fang-hacks
+## Start here
 
-### Attention: Do not install the latest Firmware on your Device. It will disable the support of this hack. 
+* [Installation](/hacks/install_cfw.md), on a new camera or a card that already works
+* [How to use it](/hacks/using.md): sound, recordings, what the camera does by itself
+* [Home Assistant](/integration/homeassistant/homeassistant.md)
+* [FAQ](/hacks/faq.md)
 
-Further information about this topic can be found here: https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks/issues/669
+**The first passwords are public (`root` / `ismart12`): change them right away.** Do not open
+the camera to the internet in your router: use a VPN to reach it from outside.
 
+## Found an error, or missing something?
 
-## How to install the CFW
+Open an [issue](https://github.com/candidotsa/Xiaomi-Dafang-Hacks/issues) with the model of the
+camera, the version (**Update** page), what you did and what happened. **Logs > Download all**
+saves every log in one file. Read it before you attach it: it can hold the name of your Wi-Fi
+and addresses of your network.
 
-Before you try to install it, please read the [FAQ](/hacks/faq.md)
+Pull requests are welcome. [`build-tools`](/build-tools/README.md) has the recipe of the
+bundled programs.
 
-After that, continue to the
-[Installation](/hacks/install_cfw.md)
+## From the original project
 
+These pages were not tested with this fork.
 
-### Support
+* [Technical information](/hacks/technical.md)
+* [Your own scripts on motion](/integration/custom/motiondetection.md)
+* Only the video, not the controls: [HomeKit](/integration/homekit/homekit.md),
+  [OpenHab](https://community.openhab.org/t/how-to-configure-a-hacked-xiaomi-dafang-to-work-with-openhab/51121),
+  [Synology](/integration/synology/synology.md), [tinyCam](/integration/tinycam/tinycam.md),
+  [Zoneminder](/integration/zoneminder/zoneminder.md)
 
-If you encounter a problem, please see first if you find similiar open/closed issues. 
-Or ask in our [Gitter channel](https://gitter.im/Xiaomi-Dafang-Hacks/Lobby) for help.
-
-If you don't find anything related, feel free to open a new issue.
-If you/we solve your issue, please condense your gained insights into a pull request for continuous self-improvement.
-
-### Partner Community:
-
-We are really excited to announce that we have now a open source partner community, which provides a lot of content about the T10/T20/T30 Devices
-
-![Ebaina](/ebaina.png)
-
-Start here for more informations:
-http://bbs.ebaina.com/thread-53811-1-1.html
-
-欢迎来到这个存储库亲爱的朋友们。 从这里开始，获取关于在您的设备上获取此hack的教程：[开始](/hacks/install_cfw_cn.md)
-
-
-
-## Technical Information about the hack:
-
-Start [here](/hacks/technical.md)
-
-## Integration in Home Automation Systems:
-
-[Domoticz](/integration/domoticz/domoticz.md)
-
-[Home Assistant](/integration/homeassistant/homeassistant.md)
-
-[HomeKit](/integration/homekit/homekit.md)
-
-[OpenHab](https://community.openhab.org/t/how-to-configure-a-hacked-xiaomi-dafang-to-work-with-openhab/51121)
-
-[Synology](/integration/synology/synology.md)
-
-[tinyCam](/integration/tinycam/tinycam.md)
-
-[Zoneminder](/integration/zoneminder/zoneminder.md)
-
-## Other features
-
-### Motion detection
-
-It is possible to run your own scripts on motion detection. See [here](/integration/custom/motiondetection.md)
-
-## Contributions:
-
-Any contribution to the development is highly welcome. Simply open a pull request against our beta branch on GitHub.
+Thanks to Elias Kotlyar and everybody who made Xiaomi-Dafang-Hacks, and to the yi-hack projects.

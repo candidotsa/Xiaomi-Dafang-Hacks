@@ -1,5 +1,8 @@
 ## Xiaomi Dafang Integration in Zoneminder
 
+> **In this fork** the video works as described here, but the controls do not: they use addresses of
+> the original web page (`.cgi`), which are gone. For controls, use MQTT.
+
 ZM Setup:
 
 Click "Add a Monitor"

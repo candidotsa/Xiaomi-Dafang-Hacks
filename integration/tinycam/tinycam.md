@@ -1,4 +1,8 @@
 ## Integration in tinyCam
+
+> **In this fork** the video works as described here, but the controls do not: they use addresses of
+> the original web page (`.cgi`), which are gone. For controls, use MQTT.
+
 As of tinyCam Version [10.2](https://tinycammonitor.com/changelog.html) a "Xiaomi Dafang" camera has been added, it
 includes support for Xiaomi-Dafang-Hacks.
 

@@ -1,5 +1,8 @@
 ## Integration in HomeKit
 
+> **In this fork** the video works as described here, but the controls do not: they use addresses of
+> the original web page (`.cgi`), which are gone. For controls, use MQTT.
+
 ## Using Homebridge-Dafang Plugin (Supports Additional Switches & Features)
 
 HomeKit integration is possible via the [ Homebridge Dafang Plugin](https://github.com/sahilchaddha/homebridge-dafang).

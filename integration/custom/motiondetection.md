@@ -6,28 +6,13 @@ to `config/userscripts/motiondetection`
 When motion is detected, the first argument to the script will be `on` and when motion detection
 ends it will receive `off`.
 
-For example, to send an email containing snapshots on a certain condition, for example 
-only when the house is empty, you can check an external service (e.g. openhab)
-before triggering the email. 
+For example, to tell another program on your network:
 
--- sendEmail.sh --
-
-```$sh
+```sh
 #!/bin/sh
 
-if [ "$1" == "on" ]; then
-
-    source /system/sdcard/config/motion.conf
-    source /system/sdcard/scripts/common_functions.sh
-
-    # Check external service to see it anyone present.
-    presence=$(/system/sdcard/bin/curl http://openhab/rest/items/PresenceAtHome/state 2>/dev/null)
-
-    if [ "$presence" == "OFF" ] ; then
-        # No-one is meant to be here, but motion detected. Send email.
-        /system/sdcard/scripts/sendPictureMail.sh &
-    fi
-
+if [ "$1" = "on" ]; then
+    /system/sdcard/bin/curl -s -m 10 -X POST http://192.0.2.10:8123/api/webhook/camera_motion &
 fi
 ```
 

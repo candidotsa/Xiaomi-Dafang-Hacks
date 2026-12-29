@@ -4,11 +4,11 @@
 
     Name | SHA3-256
     --- | ---
-    [Xiaomi DaFang](https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks/raw/master/hacks/cfw/dafang/cfw-1.3.bin) | d45826d5b471564366b3b9435509df7e8a2c0720656ea2b4bcac6dd0b42cc3eb
-    [Xiaomi XiaoFang T20](https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks/raw/master/hacks/cfw/xiaofang/cfw-1.0.bin) | 333053c3e98af24e0e90746d95e310a3c65b61f697288f974b702a5bcbba48a9
-    [Wyzecam V2](https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks/raw/master/hacks/cfw/wyzecam_v2/cfw-1.2.bin) | 3b2deb32d0cd3ef75afef8788854883d868c09cf78c690f4b78fc26862793af3
-    [Neos SmartCam](https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks/raw/master/hacks/cfw/neos_smartcam/cfw-1.0.bin) | 141072077ad12e343d90c7905d0f747e5dfa07853f013328638fb16cbe26a2cd
-    [Wyzecam Pan](https://github.com/EliasKotlyar/Xiaomi-Dafang-Hacks/raw/master/hacks/cfw/wyzecam_pan/cfw-1.0.bin) | f76990d187e763f160f5ad39331d6a3209d3025fe3719cb43c92dbad92cebba2
+    [Xiaomi DaFang](/hacks/cfw/dafang/cfw-1.3.bin) | d45826d5b471564366b3b9435509df7e8a2c0720656ea2b4bcac6dd0b42cc3eb
+    [Xiaomi XiaoFang T20](/hacks/cfw/xiaofang/cfw-1.0.bin) | 333053c3e98af24e0e90746d95e310a3c65b61f697288f974b702a5bcbba48a9
+    [Wyzecam V2](/hacks/cfw/wyzecam_v2/cfw-1.2.bin) | 3b2deb32d0cd3ef75afef8788854883d868c09cf78c690f4b78fc26862793af3
+    [Neos SmartCam](/hacks/cfw/neos_smartcam/cfw-1.0.bin) | 141072077ad12e343d90c7905d0f747e5dfa07853f013328638fb16cbe26a2cd
+    [Wyzecam Pan](/hacks/cfw/wyzecam_pan/cfw-1.0.bin) | f76990d187e763f160f5ad39331d6a3209d3025fe3719cb43c92dbad92cebba2
     Xiaomi XiaoFang T20L | [Start here](/hacks/install_cfw_t20l.md)
     Sannce & clones | [Start here](/hacks/install_sannce.md)
     Other Ingenic T10/T20 Device | [Start here](/hacks/newdevices.md)
@@ -25,34 +25,20 @@
 
 ## Installation of the new Firmware
 
-1. Clone the repository from github. If you are on Windows download the repository as zip file. Make sure nothing gets windows line endings.
-2. Copy everything from "firmware_mod" folder into the **root** of the microSD
+1. Download the repository as a zip file (**Code > Download ZIP**), or clone it. If you clone it on
+   Windows, make sure that nothing gets Windows line endings.
+2. Copy everything **inside** the "firmware_mod" folder to the **root** of the microSD card:
+   `run.sh` must be in the root, not inside a folder.
+3. Put the card in the camera and start it. Wait up to 5 minutes: the first start creates a
+   certificate.
+4. Connect to the Wi-Fi network `dafang-<MAC>` (password `ismart12`) and open `http://10.0.0.1`.
+   User `root`, password `ismart12`. On a phone, turn mobile data off.
+5. In **Configurations**, **change both passwords** and, if you like, the user name of the web page
+   and the network name of the camera. Then enter your Wi-Fi (2.4 GHz, WPA2). The camera joins it
+   after about 30 seconds. If the name or the password is wrong, its own network comes back after a
+   minute or so.
 
-It should look like this:
-
-```
-E:/
-├── autoupdate.sh
-├── bin
-├── config
-├── controlscripts
-├── driver
-├── media
-├── run.sh
-├── scripts
-├── uEnv.bootfromnand.txt
-├── uEnv.bootfromsdcard.txt
-├── uboot-flash
-└── www
-
-```
-
-3. Copy config/wpa_supplicant.conf.dist to config/wpa_supplicant.conf
-4. Modify the file config/wpa_supplicant.conf on the microSD card to match your wifi-settings. Make sure wpa_supplicant.conf does not have windows line endings.
-5. Insert the microSD card and power up the camera.
-6. You can now login at <https://dafang> or your cameras ip adress with the default credentials root/ismart12
-
-Hint: The security warning about the unsafe https certificate can safely be ignored. A self-signed certificate is automatically generated on your camera during the first startup. By its nature your little camera's own certificate authority is not and never will be among the trusted ones delivered with the major browsers.
+The warning of the browser about the `https` certificate is normal: the camera makes its own.
 
 ## Updating the microsd-bootloader
 
@@ -64,12 +50,15 @@ If you are on original firmware 5.5.200 and update to 5.5.243, the bootloader wo
 
 ## Updating Firmware
 
-If you already have a current custom firmware with custom bootloader installed, you only need to update the content of the microSD card
+From 2.3.1 on, use **Update > Check for updates** in the web page.
 
-1. Backup your wpa_config/wpa_supplicant.conf
-2. Remove all files from the microSD card
-3. Put everything from "firmware_mod" folder into the **root** of the microSD card
-4. Copy the backed up wpa_supplicant.conf from step 1 back into the config folder
+From the original Xiaomi-Dafang-Hacks:
+
+1. Turn the camera off and copy the whole card to a computer as a backup.
+2. Copy everything inside "firmware_mod" over the card and replace the files, **except** the
+   `config` folder and `etc/passwd` and `etc/shadow`: from `config`, copy only the files that end in
+   `.dist` and `config/autostart/watchdog`. That way your settings and passwords stay.
+3. Start the camera and see [Good to know](/hacks/using.md#good-to-know).
 
 ## Uninstallation
 
@@ -96,7 +85,7 @@ network={
 ```
 
 
-5. Inspect you sdcard for logs/startup.log
+5. Inspect you sdcard for log/startup.log
 
 If your Wi-Fi WPA setup uses protocol WPA2, add proto=WPA2 under ssid=
 ```
@@ -117,7 +106,7 @@ ssid="enteryourssidherebutrememebertokeepthequotes"
 }
 ```
 
-5. Inspect you sdcard for logs/startup.log
+5. Inspect you sdcard for log/startup.log
 
 ### Advanced Installation
 
