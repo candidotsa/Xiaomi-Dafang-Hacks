@@ -1,6 +1,14 @@
 #!/bin/sh
-# Fixed by AI (Claude): the camera is turning by itself to calibrate the motors
-[ -f /run/ptz_calibrating ] && exit 0
+# Fixed by AI (Claude): what was done about each movement, for the Logs page
+motion_log () {
+	echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> /system/sdcard/log/motion.log
+}
+
+# the camera is turning by itself to calibrate the motors
+if [ -f /run/ptz_calibrating ]; then
+	motion_log "movement ignored: the motors are being calibrated"
+	exit 0
+fi
 # Source your custom motion configurations
 . /system/sdcard/config/motion.conf
 . /system/sdcard/scripts/common_functions.sh
@@ -10,6 +18,16 @@ debug_msg () {
 	if [ "$debug_msg_enable" = true ]; then
 		echo "DEBUG: $*" 1>&2
 	fi
+}
+
+# Fixed by AI (Claude): keeps the newest days. It goes by the name of the
+# folders, because the one that was just made is not always the last by date, and
+# a limit of 1 deleted it before the first video of the day got there.
+keep_days () {
+	case "$2" in '' | 0 | *[!0-9]*) return ;; esac
+	ls "$1" | grep '^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$' | sort -r | tail -n +$(($2 + 1)) | while read -r day; do
+		rm -rf "${1:?}/$day"
+	done
 }
 
 send_snapshot() {
@@ -70,9 +88,7 @@ send_snapshot() {
 		fi
 
 		# Limit the number of snapshots
-		if [ "$(ls "$save_snapshot_dir" | wc -l)" -ge "$max_snapshot_days" ]; then
-			rm -rf "$save_snapshot_dir/$(ls -ltr "$save_snapshot_dir" | awk 'NR==2{print $9}')"
-		fi
+		keep_days "$save_snapshot_dir" "$max_snapshot_days"
 
 		chmod "$save_files_attr" "$snapshot_tempfile"
 		cp "$snapshot_tempfile" "$save_snapshot_dir/$groupname/$filename.jpg"
@@ -116,7 +132,10 @@ record_stream () {
 	# the sound is converted apart from the video: this avconv damages the first
 	# picture when it has to wait for the sound
 	$avconv -rtsp_transport tcp -analyzeduration 1000000 -i "$stream_url" -t "$video_duration" \
-		-c copy -f matroska -y "$raw" < /dev/null
+		-c copy -f matroska -y "$raw" < /dev/null 2> "$raw-log"
+	# without the login, which is part of the address
+	[ -s "$raw" ] || record_error=$(tr '\r' '\n' < "$raw-log" | grep . | tail -n 1 | sed 's#//[^/]*@#//#g')
+	rm -f "$raw-log"
 	case "$AUDIOFORMAT" in
 		OFF) ;;
 		MP3) $avconv -i "$raw" -c copy -f mp4 -y "$video_tempfile" < /dev/null ;;
@@ -148,7 +167,9 @@ record_video () {
 		debug_msg "Begin recording to $video_tempfile for $video_duration seconds"
 
 		if [ "$video_use_rtsp" = true ]; then
-			record_stream
+			# "timeout" leaves a process behind for a second, which must not
+			# keep the lock: the next movement would have no video
+			record_stream 5>&-
 		else
 			# Use avconv to stitch multiple JPEGs into 1fps video.
 			# I couldn't get it working another way.
@@ -162,6 +183,8 @@ record_video () {
 		fi
 
 		debug_msg "Finished recording"
+	else
+		record_error="busy with the video of the movement before"
 	fi
 }
 
@@ -172,6 +195,7 @@ if [ -f /tmp/last-night ]; then
                         night_ts="$(/system/sdcard/bin/busybox stat -c %Y /tmp/last-night)"
                         dt="$(($now_ts-$night_ts))"
                         if [ "$dt" -lt "$night_mode_event_delay" ]; then
+                                motion_log "movement ignored: the night mode changed $dt seconds ago"
                                 exit 0
                         fi
                 fi
@@ -208,6 +232,15 @@ if [ "$save_video" = true ] ||
    [ "$publish_mqtt_video" = true ]
 then
 	record_video
+	# Fixed by AI (Claude): an empty file is not a video
+	if [ ! -s "$video_tempfile" ]; then
+		motion_log "movement, but no video: ${record_error:-the video stream gave nothing}"
+		save_video=false
+		smb_video=false
+		publish_mqtt_video=false
+	fi
+else
+	motion_log "movement (saving videos is off)"
 fi
 
 # Next, start background tasks for all configured video notifications
@@ -223,12 +256,15 @@ if [ "$save_video" = true ] ; then
 	fi
 
 	# Limit the number of videos
-	if [ "$(ls "$save_video_dir" | wc -l)" -ge "$max_video_days" ]; then
-		rm -rf "$save_video_dir/$(ls -ltr "$save_video_dir" | awk 'NR==2{print $9}')"
-	fi
+	keep_days "$save_video_dir" "$max_video_days"
 
 	chmod "$save_files_attr" "$video_tempfile"
-	cp "$video_tempfile" "$save_video_dir/$groupname/$filename.mp4"
+	if cp "$video_tempfile" "$save_video_dir/$groupname/$filename.mp4"; then
+		motion_log "movement: saved $groupname/$filename.mp4, $(($(wc -c < "$video_tempfile") / 1024)) KB"
+	else
+		rm -f "$save_video_dir/$groupname/$filename.mp4"
+		motion_log "movement, but the video could not be written to the card"
+	fi
 	# Fixed by AI (Claude): thumbnail for the list of events
 	/system/sdcard/bin/jpegoptim -m 40 --stdin --stdout --quiet < "$snapshot_tempfile" > "$save_video_dir/$groupname/$filename.jpg"
 	) &

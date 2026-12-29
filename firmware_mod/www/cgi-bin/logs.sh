@@ -1,11 +1,11 @@
 #!/bin/sh
-# GET logs.sh?name=system|startup|reboot|watchdog|wifi|kernel|android|rtsp|processes|mounts
+# GET logs.sh?name=system|startup|reboot|watchdog|motion|wifi|kernel|android|rtsp|processes|mounts
 # Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 
 read_request
 NAME=$(param name)
-is_one_of "$NAME" system startup reboot watchdog wifi kernel android rtsp processes mounts || json_fail "Unknown log"
+is_one_of "$NAME" system startup reboot watchdog motion wifi kernel android rtsp processes mounts || json_fail "Unknown log"
 
 # passwords and tokens appear on some command lines and in logs that echo them
 mask() {
@@ -25,6 +25,13 @@ case "$NAME" in
 		;;
 	reboot) tail -n 200 "$SD/log/reboot.log" 2>/dev/null | mask ;;
 	watchdog | wifi) tail -n 300 "$SD/log/$NAME.log" 2>/dev/null | mask ;;
+	motion)
+		# what the camera is using now, and what is in the settings
+		echo "in use now: sensitivity $("$SD/bin/setconf" -g m) (-1 = off)"
+		grep -E '^(motion_(detection|sensitivity|tracking|timeout)|region_of_interest|night_mode_event_delay|save_video|save_snapshot|max_video_days|max_snapshot_days|video_duration|video_use_rtsp)=' "$SD/config/motion.conf"
+		echo
+		tail -n 200 "$SD/log/motion.log" | mask
+		;;
 	startup) tail -n 300 "$SD/log/startup.log" | mask ;;
 	kernel) dmesg | tail -n 300 ;;
 	android) /system/bin/logcat -d 2>/dev/null | tail -n 300 ;;

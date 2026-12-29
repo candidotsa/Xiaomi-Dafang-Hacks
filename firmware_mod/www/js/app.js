@@ -619,7 +619,7 @@ const PAGES = {
 
 	async logs(view) {
 		const output = el('pre', { textContent: 'Choose a log.' });
-		const names = ['system', 'startup', 'reboot', 'watchdog', 'wifi', 'kernel', 'android', 'rtsp', 'processes', 'mounts'];
+		const names = ['system', 'startup', 'reboot', 'watchdog', 'motion', 'wifi', 'kernel', 'android', 'rtsp', 'processes', 'mounts'];
 		const read = async name => {
 			const response = await fetch('cgi-bin/logs.sh?name=' + name, { cache: 'no-store' });
 			if (!response.ok) throw new Error('Could not read the log ' + name);
