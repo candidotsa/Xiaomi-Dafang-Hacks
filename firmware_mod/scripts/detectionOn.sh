@@ -107,6 +107,34 @@ send_snapshot() {
 
 }
 
+# Fixed by AI (Claude): avconv instead of openRTSP, which writes PCM, MP3 and
+# OPUS sound in a way that nothing can play. Browsers play AAC and MP3.
+record_stream () {
+	avconv="/system/sdcard/bin/busybox timeout $((video_duration + 20)) /system/sdcard/bin/avconv"
+	stream_url="rtsp://${USERNAME:+$USERNAME:$USERPASSWORD@}127.0.0.1:$PORT/unicast"
+	raw="$video_tempfile-raw"
+	# the sound is converted apart from the video: this avconv damages the first
+	# picture when it has to wait for the sound
+	$avconv -rtsp_transport tcp -analyzeduration 1000000 -i "$stream_url" -t "$video_duration" \
+		-c copy -f matroska -y "$raw" < /dev/null
+	case "$AUDIOFORMAT" in
+		OFF) ;;
+		MP3) $avconv -i "$raw" -c copy -f mp4 -y "$video_tempfile" < /dev/null ;;
+		*)
+			$avconv -i "$raw" -vn -c:a aac -strict experimental -b:a 32k -ar 16000 -ac 1 -f mp4 -y "$raw-sound" < /dev/null
+			$avconv -i "$raw" -i "$raw-sound" -map 0:v -map 1:a -c copy -f mp4 -y "$video_tempfile" < /dev/null
+			;;
+	esac
+	[ -s "$video_tempfile" ] || $avconv -i "$raw" -c:v copy -an -f mp4 -y "$video_tempfile" < /dev/null
+	rm -f "$raw" "$raw-sound"
+	[ -s "$video_tempfile" ] && return
+
+	# the way it was before, without sound
+	debug_msg "avconv recorded nothing, trying openRTSP"
+	/system/sdcard/bin/openRTSP -4 -w "$video_rtsp_w" -h "$video_rtsp_h" -f "$video_rtsp_f" -d "$video_duration" \
+		-b "$((BITRATE * 100 + 150000))" "$stream_url" > "$video_tempfile"
+}
+
 record_video () {
 	# We only want one video stream at a time. Try to grab an exclusive
 	# flock on file descriptor 5. Bail out if another process already has
@@ -120,12 +148,7 @@ record_video () {
 		debug_msg "Begin recording to $video_tempfile for $video_duration seconds"
 
 		if [ "$video_use_rtsp" = true ]; then
-			output_buffer_size="$((($BITRATE*100)+150000))"
-			if [ -z "$USERNAME" ]; then
-				/system/sdcard/bin/openRTSP -4 -w "$video_rtsp_w" -h "$video_rtsp_h" -f "$video_rtsp_f" -d "$video_duration" -b "$output_buffer_size" rtsp://127.0.0.1:$PORT/unicast > "$video_tempfile"
-			else
-				/system/sdcard/bin/openRTSP -4 -w "$video_rtsp_w" -h "$video_rtsp_h" -f "$video_rtsp_f" -d "$video_duration" -b "$output_buffer_size" rtsp://$USERNAME:$USERPASSWORD@127.0.0.1:$PORT/unicast > "$video_tempfile"
-			fi
+			record_stream
 		else
 			# Use avconv to stitch multiple JPEGs into 1fps video.
 			# I couldn't get it working another way.
