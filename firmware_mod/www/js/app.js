@@ -280,9 +280,15 @@ async function settingsForm(view, name, title, note) {
 		}
 		if (changed.WIFI_PASSWORD) changed.WIFI_SSID = document.getElementById('network-WIFI_SSID').value;
 		if (!Object.keys(changed).length) return toast('Nothing to save');
+		/* the video takes some seconds to start again */
+		const save = form.querySelector('button.primary');
+		save.disabled = true;
+		save.textContent = 'Saving…';
 		if (await run(api('set_configs.sh?conf=' + name, changed), 'Saved')) {
 			inputs.forEach(item => { item.initial = item.input.value; });
 		}
+		save.disabled = false;
+		save.textContent = 'Save';
 	};
 	card(view, title, note ? el('p', { className: 'note', textContent: note }) : null, form);
 }
@@ -567,7 +573,7 @@ const PAGES = {
 			service(system, 'NTPD', 'NTPD', 'Keeps the time right. Recordings, HTTPS and updates need it.'),
 			web, el('p', { className: 'note', textContent: 'RTSP and MQTT are turned on in their own pages.' }));
 		await settingsForm(view, 'network', 'General',
-			'If the Wi-Fi name or password is wrong, the camera brings its own network (dafang-…) back after about a minute. Changes to Wi-Fi and SSH apply after a restart.');
+			'If the Wi-Fi name or password is wrong, the camera brings its own network (dafang-…) back after about a minute. A change to the Wi-Fi applies after a restart.');
 		await settingsForm(view, 'storage', 'SD card',
 			'When less than this is free, the camera deletes the oldest recordings, pictures and timelapses. It checks every 10 minutes.');
 		passwords(view, system.WEB_USER || 'root');

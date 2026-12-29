@@ -347,6 +347,8 @@ save_network() {
 		is_text "$v" 64 && cut -f 1 "$SD/www/json/timezones.tsv" | grep -qxF -- "$v" || reject TIMEZONE
 		printf '%s\n' "$v" > "$CONF/timezone.conf"
 		set_timezone
+		# the clock on the image
+		restart_rtsp_if_running
 	fi
 	v=$(param WIFI_SSID)
 	psk=$(param WIFI_PASSWORD)
@@ -365,6 +367,11 @@ save_network() {
 	if v=$(param SSH_PASSWORD); then
 		is_one_of "$v" on off || reject SSH_PASSWORD
 		conf_set "$CONF/ssh.conf" ssh_password "$v"
+	fi
+	if [ "$(param SSH_PORT)$(param SSH_PASSWORD)" ] && "$SD/controlscripts/dropbear" status 2>/dev/null | grep -q PID; then
+		"$SD/controlscripts/dropbear" stop
+		sleep 1
+		"$SD/controlscripts/dropbear" start < /dev/null 3>&-
 	fi
 	if v=$(param SSH_KEY); then
 		keys=$(printf '%s' "$v" | tr -d '\r')
@@ -413,6 +420,10 @@ save_timelapse() {
 		conf_set "$f" TIMELAPSE_INTERVAL "$v"
 	fi
 	set_uint "$f" TIMELAPSE_DURATION 0 100000
+	if [ "$(timelapse status)" = "ON" ]; then
+		timelapse off
+		timelapse on < /dev/null 3>&-
+	fi
 }
 
 # ---- night mode ------------------------------------------------------------

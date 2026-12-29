@@ -66,6 +66,11 @@ restart_rtsp_if_running() {
 	if [ "$(rtsp_server status)" = "ON" ]; then
 		rtsp_server off > /dev/null 2>&1
 		sleep 1
-		rtsp_server on > /dev/null 2>&1 3>&-
+		# once more if it does not stay on, instead of waiting for the watchdog
+		for try in 1 2 3; do
+			rtsp_server on > /dev/null 2>&1 3>&-
+			sleep 3
+			[ "$(rtsp_server status 2>/dev/null)" = "ON" ] && break
+		done
 	fi
 }

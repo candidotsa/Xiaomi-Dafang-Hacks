@@ -124,6 +124,20 @@ stop_talk()
   fi
 }
 
+# Fixed by AI (Claude): the camera, the microphone and the port are only free when
+# the old server is gone. A new one that starts too early stops at once, and the
+# new settings seem to need a restart of the camera.
+wait_for_the_end()
+{
+  tries=0
+  while kill -0 "$pid" 2>/dev/null; do
+	tries=$((tries + 1))
+	[ "$tries" -eq 10 ] && kill -9 "$pid" 2>/dev/null
+	[ "$tries" -ge 15 ] && break
+	sleep 1
+  done
+}
+
 # now the .pid file will now be removed and you can start it again from the web UI
 stop_dependents()
 {
@@ -138,6 +152,7 @@ stop()
 	stop_talk
 	kill "$pid"
 	rm "$PIDFILE" 1> /dev/null 2>&1
+	wait_for_the_end
   fi
 }
 
