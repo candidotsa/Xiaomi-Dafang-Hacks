@@ -56,6 +56,11 @@ start()
 
 	## Audio
 	if [ "$AUDIOFORMAT" != "OFF" ] ; then
+		# Fixed by AI (Claude): the driver gives the echo canceller the sound of the
+		# speaker as it is, always 8000 Hz: the microphone has to use the same rate
+		case "$AECFILTER:$AUDIOFORMAT" in
+			ON:PCM|ON:PCMU|true:PCM|true:PCMU) AUDIOINBR=8000; AUDIOOUTBR=8000 ;;
+		esac
 		AUDIOPARAM="-E $AUDIOFORMAT:$AUDIOINBR:$AUDIOOUTBR"
 		/system/sdcard/bin/setconf -k h -v "$HWVOLUME" 2>/dev/null
 		/system/sdcard/bin/setconf -k i -v "$SWVOLUME" 2>/dev/null

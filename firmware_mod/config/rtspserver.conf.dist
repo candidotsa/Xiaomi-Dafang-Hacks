@@ -50,15 +50,17 @@ VIDEOFORMAT=2
 
 # AudioFormat
 # Can be: OPUS | MP3 | PCM | PCMU | OFF
-AUDIOFORMAT=MP3
+# The live view of Home Assistant (WebRTC) has no sound with MP3
+AUDIOFORMAT=PCM
 # Audio sampling rate
-AUDIOINBR=16000
+AUDIOINBR=8000
 # Audio streaming sampling rate
-AUDIOOUTBR=44100
+AUDIOOUTBR=8000
 HWVOLUME=70
 SWVOLUME=-1
 FILTER=4
 HIGHPASSFILTER=ON
+# With PCM or PCMU, ON makes the microphone use 8000 Hz, the rate of the speaker
 AECFILTER=ON
 
 # Talking to the camera over RTSP (ONVIF Profile T), for Home Assistant. ON opens
