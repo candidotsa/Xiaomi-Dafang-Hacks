@@ -385,6 +385,19 @@ save_network() {
 	fi
 }
 
+# ---- card ------------------------------------------------------------------
+
+config_storage() {
+	conf_init storage.conf
+	fields "$CONF/storage.conf" FREE_SPACE
+}
+
+# scripts/housekeeping.sh reads it the next time that it runs
+save_storage() {
+	conf_init storage.conf
+	set_uint "$CONF/storage.conf" FREE_SPACE 1 50
+}
+
 # ---- timelapse -------------------------------------------------------------
 
 config_timelapse() {

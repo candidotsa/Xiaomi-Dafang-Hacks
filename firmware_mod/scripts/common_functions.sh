@@ -221,6 +221,21 @@ motor(){
   [ "${ov}" == "ON" ] && onvif_srvd on > /dev/null 2>&1
 }
 
+# Fixed by AI (Claude): calibrate the motors every time the camera starts
+calibrate_on_start(){
+  case "$1" in
+  on)
+	: > /system/sdcard/config/ptz_calibrate
+	;;
+  off)
+	rm -f /system/sdcard/config/ptz_calibrate
+	;;
+  status)
+	if [ -f /system/sdcard/config/ptz_calibrate ]; then echo "ON"; else echo "OFF"; fi
+	;;
+  esac
+}
+
 update_motor_pos(){
   # Waiting for the motor to run.
   SLEEP_NUM=$(awk -v a="$1" 'BEGIN{printf ("%f",a*1.3/1000)}')

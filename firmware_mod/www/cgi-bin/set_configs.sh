@@ -1,5 +1,5 @@
 #!/bin/sh
-# POST set_configs.sh?conf=system|mqtt|video|motion|osd|network|timelapse|night
+# POST set_configs.sh?conf=system|mqtt|video|motion|osd|network|storage|timelapse|night
 # Only the fields that are sent are changed; each one is validated first.
 # Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
@@ -10,7 +10,7 @@
 require_post
 read_request
 CONF_NAME=$(param conf)
-is_one_of "$CONF_NAME" system mqtt video motion osd network timelapse night || json_fail "Unknown configuration"
+is_one_of "$CONF_NAME" system mqtt video motion osd network storage timelapse night || json_fail "Unknown configuration"
 
 exec 3>&1
 REPLY_ON_FD3=1

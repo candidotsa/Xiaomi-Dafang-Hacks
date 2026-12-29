@@ -179,6 +179,9 @@ const FORMS = {
 		['hw_parameters', 'Sensor parameters', 'text'],
 		['AVG', 'Readings to average', 'number']
 	],
+	storage: [
+		['FREE_SPACE', 'Keep free (%, 1 to 50)', 'number']
+	],
 	timelapse: [
 		['TIMELAPSE_INTERVAL', 'Interval (s)', 'text'],
 		['TIMELAPSE_DURATION', 'Duration (min, 0 = no limit)', 'number']
@@ -441,7 +444,7 @@ const PAGES = {
 		const gap = () => el('span', {});
 		const pad = el('div', { className: 'pad' }, gap(), move('up'), gap(), move('left'), gap(), move('right'), gap(), move('down'), gap());
 		const presets = ['home', 'left', 'top', 'right', 'bottom'];
-		card(view, 'Movement', pad,
+		const movement = card(view, 'Movement', pad,
 			el('div', { className: 'buttons' }, ...presets.map((name, num) => el('button', { type: 'button',
 				textContent: 'Go ' + name, onclick: () => run(api('preset.sh?action=go_preset&num=' + num), 'Done') }))),
 			el('div', { className: 'buttons' }, ...presets.map((name, num) => el('button', { type: 'button',
@@ -463,7 +466,7 @@ const PAGES = {
 			/* not while a switch is being used: the answer would be the old state */
 			if (state && !busy) for (const [key] of controls) switches[key].set({ on: true, off: false }[state[key]]);
 		};
-		card(view, 'Controls', ...controls.map(([key, label, on, off]) => {
+		const control = ([key, label, on, off, text]) => {
 			switches[key] = toggle(undefined, async wanted => {
 				busy++;
 				const done = await run(api('action.sh', { cmd: wanted ? on : off }));
@@ -472,8 +475,13 @@ const PAGES = {
 				if (done) setTimeout(refresh, 800);
 				return done !== null;
 			});
-			return line(label, switches[key]);
-		}));
+			return line(label, switches[key], text);
+		};
+		card(view, 'Controls', ...controls.map(control));
+		const atStart = ['calibrate_on_start', 'Calibrate on start', 'calibrate_on_start_on', 'calibrate_on_start_off',
+			'Every time it starts, the camera turns to its ends and then goes to home.'];
+		movement.append(control(atStart));
+		controls.push(atStart);
 		const watch = async () => {
 			await refresh();
 			setTimeout(() => { if (view.isConnected) watch(); }, 10000);
@@ -540,6 +548,8 @@ const PAGES = {
 			web, el('p', { className: 'note', textContent: 'RTSP and MQTT are turned on in their own pages.' }));
 		await settingsForm(view, 'network', 'General',
 			'If the Wi-Fi name or password is wrong, the camera brings its own network (dafang-…) back after about a minute. Changes to Wi-Fi and SSH apply after a restart.');
+		await settingsForm(view, 'storage', 'SD card',
+			'When less than this is free, the camera deletes the oldest recordings, pictures and timelapses. It checks every 10 minutes.');
 		passwords(view, system.WEB_USER || 'root');
 	},
 

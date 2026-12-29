@@ -208,6 +208,11 @@ if [ ! -f $CONFIGPATH/ptz_presets.conf ]; then
   cp $CONFIGPATH/ptz_presets.conf.dist $CONFIGPATH/ptz_presets.conf
 fi
 
+## Fixed by AI (Claude): calibrate the motors, if chosen in the web page:
+if [ -f $CONFIGPATH/ptz_calibrate ]; then
+  /bin/sh /system/sdcard/scripts/ptz_start.sh > /dev/null 2>&1 &
+fi
+
 ## Configure OSD:
 if [ -f /system/sdcard/controlscripts/configureOsd ]; then
     . /system/sdcard/controlscripts/configureOsd  2>/dev/null

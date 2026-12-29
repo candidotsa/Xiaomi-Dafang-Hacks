@@ -6,7 +6,7 @@
 
 json_head
 printf '{\n'
-for f in night_mode auto_night_mode motion_detection recording timelapse ir_led ir_cut blue_led yellow_led; do
+for f in night_mode auto_night_mode motion_detection recording timelapse ir_led ir_cut blue_led yellow_led calibrate_on_start; do
 	case "$($f status 2>/dev/null)" in
 		ON) s=on ;;
 		OFF) s=off ;;

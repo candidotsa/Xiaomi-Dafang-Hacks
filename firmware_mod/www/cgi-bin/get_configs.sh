@@ -1,5 +1,5 @@
 #!/bin/sh
-# GET get_configs.sh?conf=system|mqtt|video|motion|osd|network|timelapse|night
+# GET get_configs.sh?conf=system|mqtt|video|motion|osd|network|storage|timelapse|night
 # Fixed by AI (Claude).
 . "${SD:-/system/sdcard}/scripts/web_lib.sh"
 . "$SD/scripts/common_functions.sh"
@@ -7,7 +7,7 @@
 
 read_request
 CONF_NAME=$(param conf)
-is_one_of "$CONF_NAME" system mqtt video motion osd network timelapse night || json_fail "Unknown configuration"
+is_one_of "$CONF_NAME" system mqtt video motion osd network storage timelapse night || json_fail "Unknown configuration"
 
 json_head
 printf '{\n'

@@ -14,6 +14,8 @@
 #	|                    |                 |
 #	+--------------------------------------+
 
+# Fixed by AI (Claude): the camera is turning by itself to calibrate the motors
+[ -f /run/ptz_calibrating ] && exit 0
 . /system/sdcard/scripts/common_functions.sh
 
 STEPS=$STEP

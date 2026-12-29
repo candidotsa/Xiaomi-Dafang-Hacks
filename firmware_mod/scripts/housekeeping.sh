@@ -1,8 +1,9 @@
 #!/bin/sh
 # Fixed by AI (Claude): keeps the card from filling up. The watchdog calls it
-# every 10 minutes. When less than 5% of the card is free (100 to 500 MB), it
-# deletes the oldest recordings, pictures and timelapses, and nothing else. It
-# also cuts the logs, which only grow.
+# every 10 minutes. When less than FREE_SPACE percent of the card is free
+# (config/storage.conf, 5 if it is not there), it deletes the oldest recordings,
+# pictures and timelapses, and nothing else. It also cuts the logs, which only
+# grow.
 
 SD=/system/sdcard
 B=$SD/bin/busybox
@@ -23,15 +24,14 @@ done
 SIZE=$(size_kb)
 FREE=$(free_kb)
 case "$SIZE$FREE" in '' | *[!0-9]*) exit 1 ;; esac
-MIN=$((SIZE / 20))
-[ $MIN -gt 512000 ] && MIN=512000
-[ $MIN -lt 102400 ] && MIN=102400
-[ $MIN -gt $((SIZE / 10)) ] && MIN=$((SIZE / 10))
+KEEP=$($B sed -n 's/^FREE_SPACE=//p' $SD/config/storage.conf 2>/dev/null | $B tail -n 1)
+case "$KEEP" in [1-9] | [1-4][0-9] | 50) ;; *) KEEP=5 ;; esac
+MIN=$((SIZE / 100 * KEEP))
 
 if [ $FREE -ge $MIN ] || [ ! -d $MEDIA ]; then exit 0; fi
 
 # some room to spare, so that this does not run every time
-GOAL=$((MIN + MIN / 2))
+GOAL=$((MIN + SIZE / 50))
 LIST=/tmp/housekeeping.list
 COUNT=0
 # the files of the last 5 minutes may still be open
@@ -46,4 +46,4 @@ $B rm -f $LIST
 # the folders of days that are now empty
 $B find $MEDIA -mindepth 2 -depth -type d -empty -exec $B rmdir {} + 2>/dev/null
 $B sync
-echo "$($B date) card almost full ($((FREE / 1024)) MB free): deleted the $COUNT oldest files, now $(($(free_kb) / 1024)) MB free" >> $SD/log/watchdog.log
+echo "$($B date) less than $KEEP% of the card free ($((FREE / 1024)) MB): deleted the $COUNT oldest files, now $(($(free_kb) / 1024)) MB free" >> $SD/log/watchdog.log

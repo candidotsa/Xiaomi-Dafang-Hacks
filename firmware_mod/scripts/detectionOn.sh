@@ -1,4 +1,6 @@
 #!/bin/sh
+# Fixed by AI (Claude): the camera is turning by itself to calibrate the motors
+[ -f /run/ptz_calibrating ] && exit 0
 # Source your custom motion configurations
 . /system/sdcard/config/motion.conf
 . /system/sdcard/scripts/common_functions.sh

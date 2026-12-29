@@ -26,6 +26,8 @@ run_action() {
 		motor_left) motor left ;;
 		motor_right) motor right ;;
 		motor_calibrate) motor reset_pos_count ;;
+		calibrate_on_start_on) calibrate_on_start on ;;
+		calibrate_on_start_off) calibrate_on_start off ;;
 		rtsp_start) rtsp_server on ;;
 		rtsp_stop) rtsp_server off ;;
 		recording_start) recording on ;;
