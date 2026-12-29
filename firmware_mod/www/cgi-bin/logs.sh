@@ -45,6 +45,17 @@ case "$NAME" in
 			}
 			END { if (!n) print "  nobody" }'
 		echo
+		F="$SD/config/rtspserver.conf"
+		LOGIN=$(conf_get "$F" USERNAME)
+		[ "$LOGIN" ] && LOGIN="$LOGIN:$(conf_get "$F" USERPASSWORD)@"
+		LD_LIBRARY_PATH="$SD/lib:/thirdlib:/system/lib" timeout -k 1 6 "$SD/bin/openRTSP" -a -t -d 2 "rtsp://${LOGIN}127.0.0.1:${VIDEO:-8554}/unicast" 2> /dev/null < /dev/null | head -c 64000 > /tmp/mic.raw
+		echo "microphone now: $(conf_get "$F" AUDIOFORMAT), volume $(conf_get "$F" HWVOLUME), $(wc -c < /tmp/mic.raw) bytes in 2 seconds"
+		# 16 bit samples, high byte first
+		[ "$(conf_get "$F" AUDIOFORMAT)" = PCM ] && head -c 24000 /tmp/mic.raw | "$SD/bin/busybox" od -An -v -tu1 | awk '
+			{ for (i = 1; i < NF; i += 2) { v = $i * 256 + $(i + 1); if (v > 32767) v -= 65536; if (v < 0) v = -v; if (v > top) top = v; sum += v; n++ } }
+			END { if (n) printf "  loudest %d, average %d (of 32767; 0 is complete silence)\n", top, sum / n }'
+		rm -f /tmp/mic.raw
+		echo
 		tail -n 300 /tmp/v4l2rtspserver-master.log | mask
 		;;
 	processes) ps | mask ;;

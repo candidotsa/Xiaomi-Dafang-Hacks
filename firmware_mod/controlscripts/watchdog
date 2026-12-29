@@ -35,6 +35,35 @@ video_bytes()
   )
 }
 
+# what the microphone sends in 3 seconds
+sound_bytes()
+{
+  (
+	. $SD/config/rtspserver.conf
+	export LD_LIBRARY_PATH="$SD/lib:/thirdlib:/system/lib"
+	$SD/bin/busybox timeout -k 2 10 $SD/bin/openRTSP -t -a -d 3 "rtsp://${USERNAME:+$USERNAME:$USERPASSWORD@}127.0.0.1:${PORT:-8554}/unicast" 2>/dev/null | $SD/bin/busybox wc -c
+  )
+}
+
+# The video server stops reading the microphone for ever after one error, and
+# goes on without sound. Looks every 5 minutes, and when a recording had none.
+# Starts it again at most every 30 minutes, because that also stops the video.
+check_sound()
+{
+  if [ ! -f /run/rtsp_silent ] && [ $((minutes % 5)) -ne 3 ]; then return; fi
+  $SD/bin/busybox rm -f /run/rtsp_silent
+  [ -f /run/rtsp.pid ] || return
+  grep -q '^AUDIOFORMAT=OFF' $SD/config/rtspserver.conf && return
+  [ "$(sound_bytes)" -gt 1000 ] && return
+  sleep 5
+  [ "$(sound_bytes)" -gt 1000 ] && return
+  [ -n "$silent_at" ] && [ $((minutes - silent_at)) -lt 30 ] && return
+  silent_at=$minutes
+  echo "$(date) no sound from the microphone, starting rtsp again" >> "$SD/log/watchdog.log"
+  "$SD/controlscripts/rtsp" stop > /dev/null 2>&1 < /dev/null
+  "$SD/controlscripts/rtsp" start > /dev/null 2>&1 < /dev/null
+}
+
 # detectionOn.sh found that the server is on but sends no video
 check_stalled()
 {
@@ -62,6 +91,7 @@ start()
 	  while true; do
 		sleep 60
 		check_stalled
+		check_sound
 		check
 		/bin/sh $SD/scripts/netwatch.sh
 		minutes=$((minutes + 1))

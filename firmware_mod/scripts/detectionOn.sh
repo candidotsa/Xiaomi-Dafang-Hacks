@@ -162,8 +162,16 @@ record_stream () {
 		OFF) ;;
 		MP3) $avconv -i "$raw" -c copy -f mp4 -y "$video_tempfile" < /dev/null ;;
 		*)
-			$avconv -i "$raw" -vn -c:a aac -strict experimental -b:a 32k -ar 16000 -ac 1 -f mp4 -y "$raw-sound" < /dev/null
-			$avconv -i "$raw" -i "$raw-sound" -map 0:v -map 1:a -c copy -f mp4 -y "$video_tempfile" < /dev/null
+			$avconv -i "$raw" -vn -c:a aac -strict experimental -b:a 32k -ar 16000 -ac 1 -f mp4 -y "$raw-sound" < /dev/null 2> "$raw-log"
+			# only the header: there was no sound in the stream
+			if [ "$(wc -c < "$raw-sound" 2>/dev/null || echo 0)" -lt 1500 ]; then
+				no_sound=", without sound ($(tr '\r' '\n' < "$raw-log" | grep . | tail -n 1 | cut -c 1-120))"
+				rm -f "$raw-sound"
+				# for the watchdog, which looks whether the microphone still works
+				: > /run/rtsp_silent
+			fi
+			rm -f "$raw-log"
+			[ -s "$raw-sound" ] && $avconv -i "$raw" -i "$raw-sound" -map 0:v -map 1:a -c copy -f mp4 -y "$video_tempfile" < /dev/null
 			;;
 	esac
 	[ -s "$video_tempfile" ] || $avconv -i "$raw" -c:v copy -an -f mp4 -y "$video_tempfile" < /dev/null
@@ -281,7 +289,7 @@ if [ "$save_video" = true ] ; then
 
 	chmod "$save_files_attr" "$video_tempfile"
 	if cp "$video_tempfile" "$save_video_dir/$groupname/$filename.mp4"; then
-		motion_log "movement: saved $groupname/$filename.mp4, $(($(wc -c < "$video_tempfile") / 1024)) KB"
+		motion_log "movement: saved $groupname/$filename.mp4, $(($(wc -c < "$video_tempfile") / 1024)) KB$no_sound"
 	else
 		rm -f "$save_video_dir/$groupname/$filename.mp4"
 		motion_log "movement, but the video could not be written to the card"
