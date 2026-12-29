@@ -22,6 +22,9 @@ Patches:
 * `busybox.patch` - keep `tc` CBQ definitions for the camera's kernel; linker option.
 * `lighttpd.patch` - static module list; false "OpenSSL is end of life" warning.
 
+`patch-v4l2rtspserver.py` changes one instruction of the video server, which
+sometimes started without the microphone. The reason is in the file.
+
 BusyBox is GPL-2.0: its source is the commit pinned in `build.sh`, plus
 `patches/busybox.patch` and `busybox.config`.
 

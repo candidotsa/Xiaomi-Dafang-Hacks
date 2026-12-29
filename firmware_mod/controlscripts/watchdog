@@ -47,18 +47,23 @@ sound_bytes()
 
 # The video server stops reading the microphone for ever after one error, and
 # goes on without sound. Looks every 5 minutes, and when a recording had none.
-# Starts it again at most every 30 minutes, because that also stops the video.
+# Starts it again up to 3 times in a row, and then every 30 minutes, because that
+# also stops the video.
 check_sound()
 {
   if [ ! -f /run/rtsp_silent ] && [ $((minutes % 5)) -ne 3 ]; then return; fi
   $SD/bin/busybox rm -f /run/rtsp_silent
   [ -f /run/rtsp.pid ] || return
   grep -q '^AUDIOFORMAT=OFF' $SD/config/rtspserver.conf && return
-  [ "$(sound_bytes)" -gt 1000 ] && return
-  sleep 5
-  [ "$(sound_bytes)" -gt 1000 ] && return
-  [ -n "$silent_at" ] && [ $((minutes - silent_at)) -lt 30 ] && return
+  if [ "$(sound_bytes)" -gt 1000 ] || { sleep 5; [ "$(sound_bytes)" -gt 1000 ]; }; then
+	silent_tries=0
+	return
+  fi
+  [ "${silent_tries:-0}" -ge 3 ] && [ $((minutes - silent_at)) -lt 30 ] && return
+  silent_tries=$((${silent_tries:-0} + 1))
   silent_at=$minutes
+  # look again in the next minute
+  : > /run/rtsp_silent
   echo "$(date) no sound from the microphone, starting rtsp again" >> "$SD/log/watchdog.log"
   "$SD/controlscripts/rtsp" stop > /dev/null 2>&1 < /dev/null
   "$SD/controlscripts/rtsp" start > /dev/null 2>&1 < /dev/null
