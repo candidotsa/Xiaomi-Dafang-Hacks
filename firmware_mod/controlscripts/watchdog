@@ -25,6 +25,17 @@ check()
   done
 }
 
+# detectionOn.sh found that the server is on but sends no video
+check_stalled()
+{
+  [ -f /run/rtsp_stalled ] || return
+  $SD/bin/busybox rm -f /run/rtsp_stalled
+  [ -f /run/rtsp.pid ] || return
+  echo "$(date) the video stream had stopped, starting rtsp again" >> "$SD/log/watchdog.log"
+  "$SD/controlscripts/rtsp" stop > /dev/null 2>&1 < /dev/null
+  "$SD/controlscripts/rtsp" start > /dev/null 2>&1 < /dev/null
+}
+
 start()
 {
   if [ "$(status)" != "" ]; then
@@ -35,6 +46,7 @@ start()
 	  minutes=0
 	  while true; do
 		sleep 60
+		check_stalled
 		check
 		/bin/sh $SD/scripts/netwatch.sh
 		minutes=$((minutes + 1))

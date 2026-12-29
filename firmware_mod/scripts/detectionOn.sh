@@ -126,13 +126,21 @@ send_snapshot() {
 # Fixed by AI (Claude): avconv instead of openRTSP, which writes PCM, MP3 and
 # OPUS sound in a way that nothing can play. Browsers play AAC and MP3.
 record_stream () {
-	avconv="/system/sdcard/bin/busybox timeout $((video_duration + 20)) /system/sdcard/bin/avconv"
+	# -k: when the video stream stops in the middle, avconv ignores the first
+	# signal and would wait for ever. The video server waits for this script, so
+	# there would be no motion detection until the camera restarts.
+	avconv="/system/sdcard/bin/busybox timeout -k 5 $((video_duration + 20)) /system/sdcard/bin/avconv"
 	stream_url="rtsp://${USERNAME:+$USERNAME:$USERPASSWORD@}127.0.0.1:$PORT/unicast"
 	raw="$video_tempfile-raw"
 	# the sound is converted apart from the video: this avconv damages the first
 	# picture when it has to wait for the sound
 	$avconv -rtsp_transport tcp -analyzeduration 1000000 -i "$stream_url" -t "$video_duration" \
 		-c copy -f matroska -y "$raw" < /dev/null 2> "$raw-log"
+	if [ $? -ge 124 ]; then
+		motion_log "the video stream stopped in the middle of a recording"
+		# for the watchdog, which starts the video server again
+		: > /run/rtsp_stalled
+	fi
 	# without the login, which is part of the address
 	[ -s "$raw" ] || record_error=$(tr '\r' '\n' < "$raw-log" | grep . | tail -n 1 | sed 's#//[^/]*@#//#g')
 	rm -f "$raw-log"

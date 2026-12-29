@@ -35,7 +35,18 @@ case "$NAME" in
 	startup) tail -n 300 "$SD/log/startup.log" | mask ;;
 	kernel) dmesg | tail -n 300 ;;
 	android) /system/bin/logcat -d 2>/dev/null | tail -n 300 ;;
-	rtsp) tail -n 300 /tmp/v4l2rtspserver-master.log | mask ;;
+	rtsp)
+		VIDEO=$(conf_get "$SD/config/rtspserver.conf" PORT)
+		echo "connected now, by port of the camera (${VIDEO:-8554} = video, 8555 = video and talk):"
+		"$SD/bin/busybox" netstat -tn | awk -v v=":${VIDEO:-8554}" '
+			$6 == "ESTABLISHED" && $5 !~ /127\.0\.0\.1:/ {
+				p = $4; sub(/.*:/, ":", p); c = $5; sub(/:[0-9]+$/, "", c); sub(/^::ffff:/, "", c)
+				if (p == v || p == ":8555") { print "  port " substr(p, 2) ": " c; n++ }
+			}
+			END { if (!n) print "  nobody" }'
+		echo
+		tail -n 300 /tmp/v4l2rtspserver-master.log | mask
+		;;
 	processes) ps | mask ;;
 	mounts) mount | sed 's/pass\(word\)*=[^,)]*/password=****/g' ;;
 esac 2>/dev/null
