@@ -4,13 +4,27 @@ motion_log () {
 	echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> /system/sdcard/log/motion.log
 }
 
-# the camera is turning by itself to calibrate the motors
-if [ -f /run/ptz_calibrating ]; then
-	motion_log "movement ignored: the motors are being calibrated"
-	exit 0
-fi
 # Source your custom motion configurations
 . /system/sdcard/config/motion.conf
+# Fixed by AI (Claude): the video server waits for this script before it looks at
+# the picture again. When the camera follows the movement, that was one turn per
+# video. Now the rest runs in the background, one at a time.
+if [ "$motion_tracking" = on ] && [ "$1" != background ]; then
+	read -r running 2>/dev/null < /run/detectionOn.pid && kill -0 "$running" 2>/dev/null && exit 0
+	/bin/sh /system/sdcard/scripts/detectionOn.sh background > /dev/null 2>&1 < /dev/null &
+	echo "$!" > /run/detectionOn.pid
+	exit 0
+fi
+[ "$1" = background ] && trap 'rm -f /run/detectionOn.pid' EXIT
+# in the background the server calls again at once: not one line in the log for each
+MODE=$1
+ignored () {
+	motion_log "movement ignored: $*"
+	[ "$MODE" = background ] && sleep 5
+	exit 0
+}
+# the camera is turning by itself to calibrate the motors
+[ -f /run/ptz_calibrating ] && ignored "the motors are being calibrated"
 . /system/sdcard/scripts/common_functions.sh
 . /system/sdcard/config/rtspserver.conf
 
@@ -203,8 +217,7 @@ if [ -f /tmp/last-night ]; then
                         night_ts="$(/system/sdcard/bin/busybox stat -c %Y /tmp/last-night)"
                         dt="$(($now_ts-$night_ts))"
                         if [ "$dt" -lt "$night_mode_event_delay" ]; then
-                                motion_log "movement ignored: the night mode changed $dt seconds ago"
-                                exit 0
+                                ignored "the night mode changed $dt seconds ago"
                         fi
                 fi
         fi

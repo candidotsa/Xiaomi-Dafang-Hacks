@@ -96,6 +96,11 @@ start()
 	else
         /system/sdcard/bin/setconf -k f -v 0
 	fi
+	# Fixed by AI (Claude): the server gives up for ever on a client that takes no
+	# data for half a second, and leaves the connection open: a recording stopped
+	# in the middle, or a still picture in Home Assistant. With more memory for
+	# what arrives, the recording and rtsptalk may be busy for some seconds.
+	echo "4096 1048576 2097152" > /proc/sys/net/ipv4/tcp_rmem 2>/dev/null
 	echo "================== START ===============" >> "$LOGPATH"
 	echo "/system/sdcard/bin/v4l2rtspserver-master -f$CODEC $RTSPOPTS  $AUDIOPARAM $VIDEOFORMAT $CREDENTIAL $PORT $MULTICASTDEST" >> "$LOGPATH"
 	/system/sdcard/bin/v4l2rtspserver-master -f$CODEC $RTSPOPTS  $AUDIOPARAM $VIDEOFORMAT $CREDENTIAL $PORT $MULTICASTDEST 2>> "$LOGPATH" >> "$LOGPATH" &

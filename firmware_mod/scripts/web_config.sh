@@ -219,8 +219,8 @@ config_motion() {
 
 save_motion() {
 	conf_init motion.conf
-	local f="$CONF/motion.conf" k v region
-	region=$(conf_get "$f" region_of_interest)
+	local f="$CONF/motion.conf" k v before
+	before=$(conf_get "$f" region_of_interest)$(conf_get "$f" motion_tracking)
 	set_chars "$f" region_of_interest '0-9,' 32
 	set_uint "$f" motion_sensitivity 0 4
 	set_uint "$f" motion_indicator_color -1 7
@@ -251,8 +251,9 @@ save_motion() {
 		set_secret "$f" "$k" 256
 	done
 	sh "$SD/controlscripts/configureMotion"
-	# the video server only reads the region when it starts
-	[ "$region" = "$(conf_get "$f" region_of_interest)" ] || restart_rtsp_if_running
+	# the video server only sets the regions when it starts, and following the
+	# movement has its own four
+	[ "$before" = "$(conf_get "$f" region_of_interest)$(conf_get "$f" motion_tracking)" ] || restart_rtsp_if_running
 }
 
 # ---- on screen text --------------------------------------------------------

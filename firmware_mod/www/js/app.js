@@ -133,7 +133,7 @@ const FORMS = {
 		['motion_tracking', 'Follow the movement', onOff],
 		['region_of_interest', 'Region (x0,y0,x1,y1)', 'text'],
 		['motion_indicator_color', 'Indicator colour (-1 = none, 0 to 7)', 'number'],
-		['motion_timeout', 'Timeout (-1 = default)', 'number'],
+		['motion_timeout', 'Go back to the home position after (s, -1 = never)', 'number'],
 		['motion_trigger_led', 'Light the yellow LED', yesNo],
 		['night_mode_event_delay', 'Ignore after night mode change (s)', 'number'],
 		['publish_mqtt_message', 'MQTT: publish motion', yesNo],

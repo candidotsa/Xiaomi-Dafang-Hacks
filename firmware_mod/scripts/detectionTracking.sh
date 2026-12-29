@@ -16,20 +16,27 @@
 
 # Fixed by AI (Claude): the camera is turning by itself to calibrate the motors
 [ -f /run/ptz_calibrating ] && exit 0
-. /system/sdcard/scripts/common_functions.sh
+# The picture that was waiting while the camera turned shows its own movement
+MOVED=/run/tracking_moved
+if [ $# -ne 0 ] && [ -f $MOVED ]; then
+	rm -f $MOVED
+	exit 0
+fi
 
-STEPS=$STEP
 FILECAMERAPOS=/system/sdcard/config/cameraposition
 
 backtoOrigin() {
+	. /system/sdcard/scripts/common_functions.sh
 
 	if [ -f ${FILECAMERAPOS} ]; then
 		# Get values in saved config file
 		origin_x_axis=`grep "x:" ${FILECAMERAPOS} | sed "s/x: //"`
 		origin_y_axis=`grep "y:" ${FILECAMERAPOS} | sed "s/y: //"`
 	else
-		# No such file exists: create it with the current values
-		/system/sdcard/bin/motor -d s > ${FILECAMERAPOS}
+		# Fixed by AI (Claude): it saved where the camera was after following
+		# the movement, and did not turn
+		/system/sdcard/scripts/PTZpresets.sh preset home
+		return
 	fi
 
 	# return to origin for both axis
@@ -41,7 +48,7 @@ backtoOrigin() {
 # If no argument that's mean the camera need to return to its original position
 if [ $# -eq 0 ]; then
 	backtoOrigin
-	return 0
+	exit 0
 fi
 
 # Display the areas ...
@@ -52,7 +59,7 @@ echo $3 $4
 # Only 2 are supported
 if [ $((${1} + ${2} + ${3} +${4})) -gt 2 ]; then
 	echo "no move: more than 2 detected regions"
-	return 0
+	exit 0
 fi
 
 UP=0
@@ -90,7 +97,11 @@ if [ ${RIGHT} != 0 ] && [ ${LEFT} != 0 ]; then
 	LEFT=0
 fi
 
-# Do the actual movement in the background
+[ $((UP + DOWN + RIGHT + LEFT)) -eq 0 ] && exit 0
+
+# Do the actual movement. The video server waits for it.
+. /system/sdcard/scripts/common_functions.sh
+STEPS=$STEP
 (
 	if [ ${UP} == 1 ]; then
 		motor up ${STEPS}
@@ -107,4 +118,7 @@ fi
 	if [ ${LEFT} == 1 ]; then
 		motor left $STEPS
 	fi
-) &>/dev/null
+) > /dev/null 2>&1
+# a moment for the picture to be still again
+/system/sdcard/bin/busybox sleep 0.7
+: > $MOVED

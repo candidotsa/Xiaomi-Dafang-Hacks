@@ -25,12 +25,27 @@ check()
   done
 }
 
+# what the server sends in 3 seconds
+video_bytes()
+{
+  (
+	. $SD/config/rtspserver.conf
+	export LD_LIBRARY_PATH="$SD/lib:/thirdlib:/system/lib"
+	$SD/bin/busybox timeout -k 2 10 $SD/bin/openRTSP -t -v -d 3 "rtsp://${USERNAME:+$USERNAME:$USERPASSWORD@}127.0.0.1:${PORT:-8554}/unicast" 2>/dev/null | $SD/bin/busybox wc -c
+  )
+}
+
 # detectionOn.sh found that the server is on but sends no video
 check_stalled()
 {
   [ -f /run/rtsp_stalled ] || return
   $SD/bin/busybox rm -f /run/rtsp_stalled
   [ -f /run/rtsp.pid ] || return
+  # a recording can lose the video by itself: then leave the others alone
+  if [ "$(video_bytes)" -gt 5000 ]; then
+	echo "$(date) a recording lost the video stream, but the stream is fine" >> "$SD/log/watchdog.log"
+	return
+  fi
   echo "$(date) the video stream had stopped, starting rtsp again" >> "$SD/log/watchdog.log"
   "$SD/controlscripts/rtsp" stop > /dev/null 2>&1 < /dev/null
   "$SD/controlscripts/rtsp" start > /dev/null 2>&1 < /dev/null

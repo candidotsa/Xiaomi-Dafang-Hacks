@@ -573,9 +573,11 @@ motion_tracking(){
   case "$1" in
   on)
 	/system/sdcard/bin/setconf -k t -v on
+	rewrite_config /system/sdcard/config/motion.conf motion_tracking "on"
 	;;
   off)
 	/system/sdcard/bin/setconf -k t -v off
+	rewrite_config /system/sdcard/config/motion.conf motion_tracking "off"
 	;;
   status)
 	status=$(/system/sdcard/bin/setconf -g t 2>/dev/null)
