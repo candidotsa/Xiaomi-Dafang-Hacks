@@ -20,8 +20,12 @@ for f in $(ls -r "$DIR" 2>/dev/null | grep '^[A-Za-z0-9_.-]*\.mp4$'); do
 	base=${f%.mp4}
 	thumb=
 	[ -s "$DIR/$base.jpg" ] && thumb="$base.jpg"
-	# file names look like 2026-12-28_19-05-00.mp4
-	time=$(printf '%s' "$base" | sed -n 's/.*_\([0-9][0-9]\)-\([0-9][0-9]\)-\([0-9][0-9]\)$/\1:\2:\3/p')
+	# file names look like 2026-12-28_19-05-00.mp4. No other program for this: with
+	# the recording of all the time there are 60 in each folder
+	time=
+	case "$base" in
+		*_[0-9][0-9]-[0-9][0-9]-[0-9][0-9]) time=${base##*_}; m=${time#*-}; time="${time%%-*}:${m%-*}:${m#*-}" ;;
+	esac
 	printf '%s{"time":"Time: %s","filename":"%s","thumbfilename":"%s"}' "$SEP" "${time:-$base}" "$f" "$thumb"
 	SEP=',
 '

@@ -255,6 +255,22 @@ debug_msg "Got snapshot_tempfile=$snapshot_tempfile"
 
 send_snapshot &
 
+# Fixed by AI (Claude): when the camera records all the time, the video is already
+# being saved: it only gets this picture, which marks the movement in the list
+if [ -n "$(/system/sdcard/bin/busybox find /run/recorder.block -mmin -3 2>/dev/null)" ]; then
+	continuous=true
+	save_video=false
+	if [ ! -f /tmp/recorder.jpg ]; then
+		/system/sdcard/bin/jpegoptim -m 40 --stdin --stdout --quiet < "$snapshot_tempfile" > "$snapshot_tempfile-r"
+		if [ -s "$snapshot_tempfile-r" ]; then
+			mv "$snapshot_tempfile-r" /tmp/recorder.jpg
+			motion_log "movement: marked in the recording of all the time"
+		else
+			rm -f "$snapshot_tempfile-r"
+		fi
+	fi
+fi
+
 # Then, record video (if necessary)
 if [ "$save_video" = true ] ||
    [ "$smb_video" = true ] ||
@@ -268,6 +284,9 @@ then
 		smb_video=false
 		publish_mqtt_video=false
 	fi
+elif [ "$continuous" ]; then
+	# without a video to wait for, the server would call this again at once
+	sleep 5
 else
 	motion_log "movement (saving videos is off)"
 fi

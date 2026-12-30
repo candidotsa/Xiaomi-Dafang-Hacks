@@ -1,52 +1,114 @@
 #!/bin/sh
-. /system/sdcard/config/rtspserver.conf
-
+# Made by AI (Claude): records all the time, in videos of one minute with sound,
+# as the Yi cameras do. The videos go where the motion videos go, and the oldest
+# ones are deleted by scripts/housekeeping.sh. This only looks after bin/recorder,
+# which does the work: it is started again when the video server restarts.
 PIDFILE="/run/recording.pid"
-
-## UserName and password
-if [ "$USERNAME" != "" ]; then
-	CREDENTIALS="$USERNAME:$USERPASSWORD@"
-fi
-
-if [ ! -d "$DCIM_PATH" ]; then
-  mkdir -p $DCIM_PATH
-fi
+SD=/system/sdcard
+export LD_LIBRARY_PATH="$SD/lib:/thirdlib:/system/lib"
 
 status()
 {
   pid="$(cat "$PIDFILE" 2>/dev/null)"
   if [ "$pid" ]; then
-	kill -0 "$pid" >/dev/null && echo "PID: $pid" || return 1
+	kill -0 "$pid" 2>/dev/null && echo "PID: $pid" || return 1
   fi
+}
+
+say()
+{
+  # the same trouble every few seconds is one line in the log
+  [ "$1" = "$said" ] && return
+  said=$1
+  echo "$(date '+%Y-%m-%d %H:%M:%S') recording: $1" >> $SD/log/motion.log
+}
+
+# without the time from the network the videos would have the date of 1970, and
+# be the first ones to be deleted. A camera without internet records after 3 min.
+wait_for_the_clock()
+{
+  tries=0
+  while [ "$(date +%Y)" -lt 2024 ] && [ $tries -lt 36 ]; do
+	tries=$((tries + 1))
+	sleep 5
+  done
+}
+
+record_for_ever()
+{
+  trap 'kill "$recorder" 2>/dev/null; wait "$recorder"; rm -f /run/recorder.block; exit 0' TERM
+  recorder=
+  silent=
+  wait_for_the_clock
+  while true; do
+	if ! pidof v4l2rtspserver-master > /dev/null; then
+	  sleep 5 &
+	  recorder=$!
+	  wait "$recorder"
+	  continue
+	fi
+	save_video_dir=
+	. $SD/config/rtspserver.conf
+	. $SD/config/motion.conf
+	dir=${save_video_dir:-$SD/DCIM/Motion/Videos}
+	mkdir -p "$dir"
+	# left by a power cut: without the end they cannot be played
+	rm -f "$dir"/tmp*.mp4.tmp
+	rate=8000
+	[ "${AUDIOOUTBR:-0}" -ge 16000 ] 2>/dev/null && rate=16000
+	case "$AECFILTER" in ON | true) case "$AUDIOFORMAT" in PCM | PCMU) rate=8000 ;; esac ;; esac
+	[ "$AUDIOFORMAT" = OFF ] && rate=0
+	[ "$silent" ] && rate=0
+	$SD/bin/recorder "$dir" $rate "rtsp://${USERNAME:+$USERNAME:$USERPASSWORD@}127.0.0.1:${PORT:-8554}/unicast" 2> /run/recorder.log &
+	recorder=$!
+	began=$(date +%s)
+	wait "$recorder"
+	result=$?
+	# it had been working: trouble from now on is news
+	[ $(($(date +%s) - began)) -gt 300 ] && said=
+	rm -f /run/recorder.block
+	why=$(tail -n 1 /run/recorder.log | sed 's/^recorder: //')
+	silent=
+	case $result in
+	  3) said= ;; # the video server was restarted
+	  4)
+		say "could not write to the card (${why:-unknown reason})"
+		/bin/sh $SD/scripts/housekeeping.sh
+		sleep 20 & wait $!
+		;;
+	  5)
+		say "the video stream stopped"
+		# for the watchdog, which starts the video server again
+		: > /run/rtsp_stalled
+		;;
+	  6)
+		# the server sometimes has no sound: better a video without it. The
+		# watchdog starts the server again, and then it is tried with sound
+		if [ $rate != 0 ] && grep -q "matches no streams" /run/recorder.avconv; then
+		  silent=1
+		  : > /run/rtsp_silent
+		  say "no sound in the video stream, trying without it"
+		else
+		  say "no video ($(tr '\r' '\n' < /run/recorder.avconv | grep . | tail -n 1 | sed 's#//[^/]*@#//#g' | cut -c 1-120))"
+		fi
+		;;
+	  *) say "stopped by itself ($result)" ;;
+	esac
+	sleep 5 & wait $!
+  done
 }
 
 start()
 {
   # Fixed by AI (Claude): a PID file left by a crash does not count
   if [ -n "$(status 2>/dev/null)" ]; then
-	echo "Recording already running.";
+	echo "Recording already running."
   else
-	echo "Started recording."
-
-	if [ ! -d "$DCIM_PATH/$SUB_DIR" ]; then
-	  mkdir -p "$DCIM_PATH/$SUB_DIR"
-	fi
-	# Create the recording with timestamp
-	RECORDING_PATH="$DCIM_PATH/$SUB_DIR/$FILE_NAME"
-	# wait for rtspserver to become available
-	# Fixed by AI (Claude): give up after 15 s instead of waiting for ever
-	tries=0
-	until pidof v4l2rtspserver-master > /dev/null
-	do
-	  tries=$((tries + 1))
-	  if [ "$tries" -ge 15 ]; then
-		echo "The video server is not running, nothing to record."
-		return 1
-	  fi
-	  sleep 1
-	done
-	/system/sdcard/bin/busybox nohup /system/sdcard/bin/avconv -flags low_delay -fflags nobuffer -probesize 32 -i rtsp://"$CREDENTIALS"0.0.0.0:$PORT/unicast -strict experimental -y -vcodec copy -an $RECORDING_PATH &>/dev/null &
+	[ -f $SD/config/rtspserver.conf ] || cp $SD/config/rtspserver.conf.dist $SD/config/rtspserver.conf
+	[ -f $SD/config/motion.conf ] || cp $SD/config/motion.conf.dist $SD/config/motion.conf
+	record_for_ever > /dev/null 2>&1 < /dev/null &
 	echo "$!" > "$PIDFILE"
+	echo "Started recording."
   fi
 }
 
@@ -54,8 +116,14 @@ stop()
 {
   pid="$(cat "$PIDFILE" 2>/dev/null)"
   if [ "$pid" ]; then
-	kill "$pid"
-	rm "$PIDFILE" 1> /dev/null 2>&1
+	kill "$pid" 2>/dev/null
+	rm -f "$PIDFILE"
+	# the end of the last video has to reach the card
+	tries=0
+	while kill -0 "$pid" 2>/dev/null && [ $tries -lt 10 ]; do
+	  tries=$((tries + 1))
+	  sleep 1
+	done
 	echo "Stopped recording."
   else
 	echo "Could not find a running recording to stop."

@@ -13,6 +13,7 @@ on his camera.
 
 * Web page with Live (picture, listen, talk, movement), Events, Configurations, Logs and Update
 * RTSP video with sound; talk to the camera over RTSP (ONVIF Profile T voice)
+* Recording all the time, in videos of one minute with sound
 * Motion detection, tracking, pictures and videos on the card, with your choice of how many
   days to keep and how much space to leave free
 * Home Assistant through the [yi-hack integration](https://github.com/roleoroleo/yi-hack_ha_integration), and MQTT

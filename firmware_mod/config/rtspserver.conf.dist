@@ -16,18 +16,6 @@ PORT=8554
 USERNAME=
 USERPASSWORD=
 
-#Path to save recordings to:
-#Set to main Recording directory
-DCIM_PATH="/system/sdcard/DCIM/Recording"
-
-#Add a subdirectory if required:
-#Add sub directory to main DCIM path seperated by date then by
-#hour for faster loading over ftp
-SUB_DIR="$(date +%Y-%m-%d)/$(date +%H)"
-
-#Set the filename format to use
-FILE_NAME="REC_$(date +%H-%M-%S.h264)"
-
 # RTSP server options
 # Examples:
 # RTSPOPTS="-W960 -H540"

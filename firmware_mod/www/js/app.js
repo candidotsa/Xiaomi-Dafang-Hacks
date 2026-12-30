@@ -537,7 +537,8 @@ const PAGES = {
 			el('div', { className: 'buttons' }, actionButton('Calibrate motors', 'motor_calibrate')));
 
 		const controls = [['motion_detection', 'Motion detection', 'motion_detection_on', 'motion_detection_off'],
-			['recording', 'Recording', 'recording_start', 'recording_stop'],
+			['recording', 'Record all the time', 'recording_start', 'recording_stop',
+				'Videos of one minute on the card, also after a restart. See Events.'],
 			['auto_night_mode', 'Automatic night mode', 'auto_night_mode_start', 'auto_night_mode_stop'],
 			['night_mode', 'Night mode', 'night_mode_on', 'night_mode_off'],
 			['ir_led', 'IR LEDs', 'ir_led_on', 'ir_led_off'],
@@ -575,7 +576,7 @@ const PAGES = {
 	},
 
 	async events(view) {
-		const data = await run(api('eventsdir.sh'));
+		const [data, state] = await Promise.all([run(api('eventsdir.sh')), api('state.sh').catch(() => ({}))]);
 		if (!data) return;
 		/* Fixed by AI (Claude): stays in sight while the list moves under it. Before, a video
 		   from further down played above the edge of the screen. */
@@ -630,10 +631,11 @@ const PAGES = {
 				remove('Delete the ' + files.records.length + ' videos of ' + name(record) + '?', { dir: record.dirname }, record) }));
 		};
 		const name = record => record.datetime.replace('Date: ', '').replace('Time: ', '');
-		card(view, 'Motion videos', data.records.length
+		card(view, 'Videos', data.records.length
 			? el('div', { className: 'buttons' }, ...data.records.map(r => el('button', { type: 'button',
 				textContent: name(r), onclick: () => show(r) })))
-			: el('p', { className: 'note', textContent: 'No videos yet. Turn on "Save videos on the card" in Motion.' }));
+			: el('p', { className: 'note', textContent: 'No videos yet. Turn on "Save videos on the card" in Motion, or "Record all the time" in Live.' }));
+		if (state.recording === 'on') view.append(el('p', { className: 'note', textContent: 'The camera records all the time: the videos with a picture have movement.' }));
 		card(view, null, box, list, all);
 	},
 

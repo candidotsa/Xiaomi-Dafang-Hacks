@@ -319,10 +319,14 @@ rtsp_server(){
 # Control the video recorder
 recording(){
   case "$1" in
+  # Fixed by AI (Claude): also after a restart of the camera
   on)
+	printf '#!/bin/sh\n/system/sdcard/controlscripts/recording\n' > /system/sdcard/config/autostart/recording
+	chmod +x /system/sdcard/config/autostart/recording
 	/system/sdcard/controlscripts/recording start
 	;;
   off)
+	rm -f /system/sdcard/config/autostart/recording
 	/system/sdcard/controlscripts/recording stop
 	;;
   status)

@@ -31,6 +31,20 @@ PCMU for Home Assistant: its live view (WebRTC) has no sound with MP3.
 
 New installations start with 1280x720, 2000 kbps, VBR, 15 frames per second and PCM sound.
 
+## Recording all the time
+
+**Live > Record all the time** (off by default) saves everything on the card, with sound, in videos
+of one minute, as the Yi cameras do. It is kept after a restart, and Home Assistant can turn it on
+and off with the MQTT switch "Recording".
+
+* The videos are in **Events**, by hour. The ones with a picture have movement (motion detection
+  must be on). There are no separate motion videos while it is on.
+* The last video appears when its minute is over. After a power cut, only that minute is lost.
+* At 2000 kbps a day needs about 22 GB: a 16 GB card holds about 16 hours, a 128 GB card about 5
+  days. The oldest videos are deleted when the card is almost full, or after the "Days of videos to
+  keep" of the **Motion** page.
+* If it stops, the reason is in **Logs > motion**.
+
 ## Recorded videos
 
 Motion videos have sound when **Motion > Record from the video stream** is on.
@@ -72,5 +86,5 @@ detection waits until it is done. Leave it off if your camera has no mechanical 
 
 ## Not seen yet on a real camera
 
-These passed the tests on a computer. If you see them work, or not, tell us: echo cancellation,
-the recovery of the Wi-Fi and the cleaning of a full card.
+These passed the tests on a computer. If you see them work, or not, tell us: recording all the time,
+echo cancellation, the recovery of the Wi-Fi and the cleaning of a full card.

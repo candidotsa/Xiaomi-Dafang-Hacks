@@ -14,6 +14,7 @@ compiler and its musl C library.
 | mosquitto_pub / _sub | 2.0.23 | 1.4.14 |
 | jq | 1.8.2 | older |
 | rtsptalk (two-way audio) | `src/rtsptalk.c` | new |
+| recorder (recording all the time) | `src/recorder.c` | new |
 
 Patches:
 

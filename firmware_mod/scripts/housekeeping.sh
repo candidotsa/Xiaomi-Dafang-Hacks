@@ -21,6 +21,17 @@ for f in $SD/log/*.log /tmp/v4l2rtspserver-master.log /tmp/lighttpd-error.log /t
 	fi
 done
 
+# recording all the time: the limit of days of the Motion page
+if [ -f /run/recorder.block ]; then
+	DAYS=$($B sed -n 's/^max_video_days=\([0-9]*\).*/\1/p' $SD/config/motion.conf | $B tail -n 1)
+	VIDEOS=$MEDIA/Motion/Videos
+	case "$DAYS" in '' | 0) ;; *)
+		$B ls $VIDEOS | $B grep '^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$' | $B sort -r | $B tail -n +$((DAYS + 1)) | while read -r day; do
+			$B rm -rf "$VIDEOS/$day"
+		done ;;
+	esac
+fi
+
 SIZE=$(size_kb)
 FREE=$(free_kb)
 case "$SIZE$FREE" in '' | *[!0-9]*) exit 1 ;; esac
